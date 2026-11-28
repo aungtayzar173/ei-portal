@@ -9,7 +9,8 @@ import {
 } from "firebase/auth";
 import {
   getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc,
-  collection, query, where, getDocs, orderBy, serverTimestamp, Timestamp, writeBatch
+  collection, query, where, getDocs, orderBy, serverTimestamp, Timestamp, writeBatch,
+  onSnapshot, limit
 } from "firebase/firestore";
 /* NOTE: Firebase Storage is NOT used (it requires the Blaze billing plan).
    Direct library uploads are stored inside Firestore itself, split into
@@ -156,6 +157,79 @@ function friendlyError(e) {
   return map[code] || ("တစ်ခုခု မှားသွားသည် (" + (code || "unknown") + ") — ထပ်ကြိုးစားပါ။");
 }
 
+/* ================= REAL-TIME NOTIFICATIONS (in-app) =================
+   While a user is logged in, Firestore listeners watch for BRAND-NEW
+   applications (staff only) and announcements (everyone logged in) and
+   surface them as a toast banner (+ a count badge on the applications
+   nav item). There is no push server (no billing plan), so this only
+   works while the portal is open. The first snapshot of each listener
+   is always skipped, so existing items never re-notify. */
+const noti = { unsubs: [], appBadge: 0, toastTimer: null };
+
+function showNotiToast(text) {
+  let el = document.getElementById("noti-toast");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "noti-toast";
+    el.className = "noti-toast";
+    el.addEventListener("click", () => el.classList.remove("show"));
+    document.body.appendChild(el);
+  }
+  el.textContent = text;
+  el.classList.add("show");
+  if (noti.toastTimer) clearTimeout(noti.toastTimer);
+  noti.toastTimer = setTimeout(() => el.classList.remove("show"), 9000);
+}
+
+function stopNotiListeners() {
+  noti.unsubs.forEach(u => { try { u(); } catch (e) {} });
+  noti.unsubs = [];
+  noti.appBadge = 0;
+}
+
+function startNotiListeners() {
+  stopNotiListeners();
+  if (!state.user) return;
+  /* Announcements — every logged-in user. Pending users may only read
+     the public audience (security rules), so their query is filtered
+     to match; approved members and staff listen to all audiences. */
+  try {
+    let aq = isApprovedMember()
+      ? query(collection(db, "announcements"), orderBy("createdAt", "desc"), limit(5))
+      : query(collection(db, "announcements"), where("audience", "==", "public"),
+              orderBy("createdAt", "desc"), limit(5));
+    let annFirst = true;
+    noti.unsubs.push(onSnapshot(aq, snap => {
+      if (annFirst) { annFirst = false; return; }
+      snap.docChanges().forEach(ch => {
+        if (ch.type !== "added") return;
+        const a = ch.doc.data();
+        if (a.createdBy && a.createdBy === state.user.uid) return; // own post
+        showNotiToast("📢 ကြေညာချက် အသစ် — " + (a.title || ""));
+      });
+    }, () => {}));
+  } catch (e) { /* listener failure must never break the portal */ }
+  /* Applications — staff only (the collection itself is staff-read). */
+  if (isStaff()) {
+    try {
+      const q2 = query(collection(db, "applications"),
+        orderBy("createdAt", "desc"), limit(5));
+      let appFirst = true;
+      noti.unsubs.push(onSnapshot(q2, snap => {
+        if (appFirst) { appFirst = false; return; }
+        snap.docChanges().forEach(ch => {
+          if (ch.type !== "added") return;
+          const a = ch.doc.data();
+          showNotiToast("📥 လျှောက်လွှာ အသစ် ရောက်ပြီ — " + ch.doc.id +
+            (a.name ? " (" + a.name + ")" : ""));
+          noti.appBadge += 1;
+          renderNav();
+        });
+      }, () => {}));
+    } catch (e) { /* as above */ }
+  }
+}
+
 /* ---------- Download logging (best-effort, never blocks) ---------- */
 async function logDownload(entry) {
   try {
@@ -186,6 +260,7 @@ function renderNav() {
   const nav = document.getElementById("mainnav");
   const r = parseRoute();
   const cur = r[0] || "";
+  if (cur === "applications") noti.appBadge = 0; // opening the list clears the badge
   const links = [];
   const item = (hash, label, key) =>
     '<a href="' + hash + '"' + (cur === key ? ' class="on"' : "") + ">" + label + "</a>";
@@ -199,7 +274,8 @@ function renderNav() {
     links.push(item("#/internal", "📢 ဌာနတွင်း", "internal"));
     links.push(item("#/directory", "👥 အဖွဲ့ဝင်စာရင်း", "directory"));
     links.push(item("#/account", "⚙️ Account", "account"));
-    if (isStaff()) links.push(item("#/applications", "📥 လျှောက်လွှာများ", "applications"));
+    if (isStaff()) links.push(item("#/applications", "📥 လျှောက်လွှာများ" +
+      (noti.appBadge > 0 ? ' <span class="navbadge">' + myNum(noti.appBadge) + "</span>" : ""), "applications"));
     if (isStaff()) links.push(item("#/admin", "🛠 Admin", "admin"));
   } else if (state.user) {
     links.push(item("#/waiting", "⏳ စောင့်ဆိုင်းဆဲ", "waiting"));
@@ -1746,6 +1822,7 @@ onAuthStateChanged(auth, async user => {
     } catch (e) { state.profile = null; }
   }
   state.authReady = true;
+  if (user) startNotiListeners(); else stopNotiListeners();
   render();
 });
 render();

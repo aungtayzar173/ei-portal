@@ -242,7 +242,7 @@
     </div>
   </section>
 </main>
-<footer>သင်တန်း လျှောက်လွှာ v0.2 (Demo)<br>လျှပ်စစ်စစ်ဆေးရေးဌာန</footer>
+<footer>သင်တန်း လျှောက်လွှာ v0.3 (Demo)<br>လျှပ်စစ်စစ်ဆေးရေးဌာန</footer>
 
 <script type="module">
 import { initializeApp } from "firebase/app";
@@ -419,6 +419,43 @@ function validate() {
   return ok;
 }
 
+/* ---------- EmailJS: လျှောက်လွှာ အသစ် တင်ရင် ရုံး email ဆီ noti ပို့ ----------
+   EI Portal ၏ registration noti နည်း အတိုင်း (REST fetch, template params:
+   name / email / title / message) — fire-and-forget; fail ရင် submit မ ပိတ်။ */
+const EMAILJS_SERVICE_ID = "service_252p1cz";
+const EMAILJS_TEMPLATE_ID = "template_eij4uz8";
+const EMAILJS_PUBLIC_KEY = "hZ4uTdFvx2b1Gx_5-";
+function notifyOfficeByEmail(a) {
+  try {
+    const dash = v => (v && String(v).trim()) ? String(v).trim() : "—";
+    const message =
+      "သင်တန်း လျှောက်လွှာ အသစ် ရောက်ရှိပါသည် (သင်တန်း လျှောက်လွှာ app မှ)။\n\n" +
+      "လျှောက်လွှာ နံပါတ်: " + dash(a.appNo) + "\n" +
+      "အမည်: " + dash(a.name) + "\n" +
+      "ဖုန်း: " + dash(a.phone) + "\n" +
+      "တင်သွင်းရာ ရုံး: " + dash(a.office) + "\n" +
+      "သင်တန်း: " + dash(a.courseName) +
+      (a.batch ? " (အမှတ်စဉ် " + a.batch + ")" : "") + "\n\n" +
+      "ကြည့်ရန်: https://ei-portal-417d4.web.app → Login → 📥 လျှောက်လွှာများ";
+    fetch("https://api.emailjs.com/api/v1.0/email/send", {
+      method: "POST",
+      keepalive: true,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        service_id: EMAILJS_SERVICE_ID,
+        template_id: EMAILJS_TEMPLATE_ID,
+        user_id: EMAILJS_PUBLIC_KEY,
+        template_params: {
+          name: dash(a.name),
+          email: dash(a.email),
+          title: "သင်တန်း လျှောက်လွှာ အသစ် — " + dash(a.appNo),
+          message: message
+        }
+      })
+    }).catch(function () {});
+  } catch (e) { /* noti မရလည်း submit ဆက်သွား */ }
+}
+
 /* ---------- တင်သွင်း ---------- */
 let lastAppNo = "";
 $("btn-submit").addEventListener("click", async () => {
@@ -485,6 +522,16 @@ $("btn-submit").addEventListener("click", async () => {
     lastAppNo = appNo;
     $("success-appno").textContent = appNo;
     show("view-success");
+    /* Success screen ပေါ်ပြီးမှ ရုံး email noti ပို့ (best-effort, မ ပိတ်) */
+    notifyOfficeByEmail({
+      appNo: appNo,
+      name: val("f_name"),
+      phone: val("f_phone"),
+      email: val("f_email"),
+      office: val("f_office"),
+      courseName: courseInfo.courseName || DEFAULT_COURSE.courseName,
+      batch: (courseInfo.batch || "").toString()
+    });
   } catch (e) {
     errBox.textContent = "⚠️ တင်သွင်း၍ မရပါ — အင်တာနက် ချိတ်ဆက်မှု ပြန်စစ်ပြီး နောက်တစ်ကြိမ် ကြိုးစားပါ။ (" + (e && e.code ? e.code : "error") + ")";
     errBox.classList.add("show");

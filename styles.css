@@ -136,3 +136,9 @@ footer.site p{background:#fff3cd;border:1px solid #f5b301;color:#6d5200;border-r
   #print-area .pf-attach h3{font-size:14.5px;margin:16px 0 8px}
   #print-area .pf-attach img{display:block;max-width:100%;max-height:235mm;page-break-inside:avoid}
 }
+
+/* real-time notification toast + applications nav badge */
+.noti-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%) translateY(10px);z-index:200;background:#0d1b3e;color:#fff;border:1.5px solid #f5b301;border-radius:12px;padding:11px 16px;font-size:14px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.35);max-width:92vw;text-align:center;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;cursor:pointer}
+.noti-toast.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
+.navbadge{display:inline-block;background:#c62828;color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;margin-left:5px;vertical-align:middle}
+@media print{.noti-toast{display:none!important}}
