@@ -35,9 +35,10 @@
     width: 100%; padding: 10px; font-size: 15.5px; border: 1.5px solid #c3cad4; border-radius: 8px; font-family: inherit; background: #fff; }
   textarea { min-height: 62px; resize: vertical; }
   input:focus, select:focus, textarea:focus { outline: none; border-color: #7a1010; }
-  .dobrow { display: flex; gap: 8px; align-items: center; }
-  .dobrow input { text-align: center; }
-  .dobrow span { font-size: 17px; color: #5a6577; }
+  .dobrow { display: flex; gap: 6px; align-items: center; }
+  .dobrow input { flex: 1 1 0; min-width: 0; width: auto; text-align: center; }
+  .dobrow input#dob_y { flex: 1.6 1 0; }
+  .dobrow span { flex: 0 0 auto; font-size: 17px; color: #5a6577; }
   .err { color: #c0392b; font-size: 13px; margin-top: 4px; display: none; line-height: 1.5; }
   .err.show { display: block; }
   .summary-err { background: #fdecea; border: 1px solid #e5a09a; color: #8c2318; border-radius: 8px; padding: 10px 12px; font-size: 14px; line-height: 1.6; display: none; margin-top: 12px; }
@@ -85,38 +86,38 @@
   <section id="view-form" style="display:none;">
     <div class="card">
       <h2>📝 လျှောက်လွှာ ဖြည့်ရန်</h2>
-      <p class="note">* ပြထားသော အချက်များ မဖြစ်မနေ ဖြည့်ရပါမည်။ မွေးသက္ကရာဇ် ကို မှတ်ပုံတင် ကဒ်ပြားတွင် ပါရှိသော အတိုင်း ဖြည့်ပါ။</p>
+      <p class="note">အစမ်း (Demo) အဆင့်တွင် * ပြထားသော အချက် (အမည် နှင့် ဖုန်း) သာ မဖြစ်မနေ ဖြည့်ရပါမည်။ ကျန် အချက်များ ကို ဖြည့်နိုင်သလောက် ဖြည့်ပါ။ မွေးသက္ကရာဇ် ကို မှတ်ပုံတင် ကဒ်ပြားတွင် ပါရှိသော အတိုင်း ဖြည့်ပါ။</p>
 
       <label class="flabel" for="f_name">၁။ အမည် <span class="req">*</span></label>
       <input type="text" id="f_name" autocomplete="name">
       <div class="err" id="e_name">အမည် ဖြည့်ပါ</div>
 
-      <label class="flabel" for="f_nrc">၂။ မှတ်ပုံတင် အမှတ် <span class="req">*</span></label>
+      <label class="flabel" for="f_nrc">၂။ မှတ်ပုံတင် အမှတ်</label>
       <input type="text" id="f_nrc" placeholder="ဥပမာ ၅/မကန(နိုင်)၁၂၃၄၅၆">
       <div class="err" id="e_nrc">မှတ်ပုံတင် အမှတ် ဖြည့်ပါ</div>
 
-      <label class="flabel" for="f_education">၃။ ပညာ အရည်အချင်း <span class="req">*</span></label>
+      <label class="flabel" for="f_education">၃။ ပညာ အရည်အချင်း</label>
       <textarea id="f_education" placeholder="ဘွဲ့/ဒီပလိုမာ/အောင်လက်မှတ် နှင့် လျှပ်စစ် သင်တန်း အတွေ့အကြုံ"></textarea>
       <div class="err" id="e_education">ပညာ အရည်အချင်း ဖြည့်ပါ</div>
 
-      <label class="flabel">၄။ မွေးသက္ကရာဇ် (ရက်/လ/နှစ်) <span class="req">*</span></label>
+      <label class="flabel">၄။ မွေးသက္ကရာဇ် (ရက်/လ/နှစ်)</label>
       <div class="dobrow">
         <input type="tel" id="dob_d" inputmode="numeric" maxlength="2" placeholder="ရက်">
         <span>/</span>
         <input type="tel" id="dob_m" inputmode="numeric" maxlength="2" placeholder="လ">
         <span>/</span>
-        <input type="tel" id="dob_y" inputmode="numeric" maxlength="4" placeholder="နှစ်" style="flex:1.4;">
+        <input type="tel" id="dob_y" inputmode="numeric" maxlength="4" placeholder="နှစ်">
       </div>
       <div class="err" id="e_dob">မွေးသက္ကရာဇ် အပြည့် မှန်မှန် ဖြည့်ပါ (ရက်/လ/နှစ်)</div>
 
-      <label class="flabel" for="f_father">၅။ အဘအမည် <span class="req">*</span></label>
+      <label class="flabel" for="f_father">၅။ အဘအမည်</label>
       <input type="text" id="f_father">
       <div class="err" id="e_father">အဘအမည် ဖြည့်ပါ</div>
 
       <label class="flabel" for="f_item6">၆။ အဘာသာ (မှတ်ပုံတင်အမှတ် နိုင်ငံသား/နိုင်ငံခြားသား)</label>
       <input type="text" id="f_item6">
 
-      <label class="flabel" for="f_perm">၇။ အမြဲတမ်း နေရပ်လိပ်စာ <span class="req">*</span></label>
+      <label class="flabel" for="f_perm">၇။ အမြဲတမ်း နေရပ်လိပ်စာ</label>
       <textarea id="f_perm"></textarea>
       <div class="err" id="e_perm">အမြဲတမ်း လိပ်စာ ဖြည့်ပါ</div>
 
@@ -133,7 +134,7 @@
       <label class="flabel" for="f_occupation">၁၁။ လက်ရှိ အလုပ်အကိုင်</label>
       <input type="text" id="f_occupation">
 
-      <label class="flabel" for="f_office">၁၂။ လျှောက်လွှာ တင်သွင်းရာ ရုံး <span class="req">*</span></label>
+      <label class="flabel" for="f_office">၁၂။ လျှောက်လွှာ တင်သွင်းရာ ရုံး</label>
       <select id="f_office">
         <option value="">— ရွေးပါ —</option>
         <option>နေပြည်တော်</option>
@@ -154,7 +155,7 @@
       </select>
       <div class="err" id="e_office">တင်သွင်းရာ ရုံး ရွေးပါ</div>
 
-      <label class="flabel">၁၃။ ဓာတ်ပုံ <span class="req">*</span></label>
+      <label class="flabel">၁၃။ ဓာတ်ပုံ</label>
       <div class="upload-box">
         <label class="pick" for="up_photo">📷 ဓာတ်ပုံ ရွေးရန်</label>
         <input type="file" id="up_photo" accept="image/*" style="display:none;">
@@ -163,7 +164,7 @@
       </div>
       <div class="err" id="e_photo">ဓာတ်ပုံ တင်ပါ</div>
 
-      <label class="flabel">၁၄။ ပူးတွဲ စာရွက် ဓာတ်ပုံများ <span class="req">*</span></label>
+      <label class="flabel">၁၄။ ပူးတွဲ စာရွက် ဓာတ်ပုံများ</label>
       <p class="note">(က) အကျင့်စာရိတ္တ ကောင်းမွန်ကြောင်း နှင့် ပြစ်မှု ကင်းရှင်းကြောင်း ထောက်ခံစာ (ရဲစခန်း သို့မဟုတ် ရပ်ကွက် အုပ်ချုပ်ရေးမှူး)</p>
       <div class="upload-box">
         <label class="pick" for="up_clearance">📄 ထောက်ခံစာ ရွေးရန်</label>
@@ -191,7 +192,7 @@
       </div>
       <div class="err" id="e_nrc_doc">မှတ်ပုံတင် မိတ္တူ ဓာတ်ပုံ တင်ပါ</div>
 
-      <label class="flabel" for="f_sign">၁၅။ လက်မှတ် (အမည် ရိုက်ထည့်ပါ) <span class="req">*</span></label>
+      <label class="flabel" for="f_sign">၁၅။ လက်မှတ် (အမည် ရိုက်ထည့်ပါ)</label>
       <input type="text" id="f_sign" placeholder="လျှောက်ထားသူ အမည်">
       <div class="err" id="e_sign">လက်မှတ် နေရာမှာ အမည် ရိုက်ထည့်ပါ</div>
 
@@ -241,7 +242,7 @@
     </div>
   </section>
 </main>
-<footer>သင်တန်း လျှောက်လွှာ v0.1 (Demo)<br>လျှပ်စစ်စစ်ဆေးရေးဌာန</footer>
+<footer>သင်တန်း လျှောက်လွှာ v0.2 (Demo)<br>လျှပ်စစ်စစ်ဆေးရေးဌာန</footer>
 
 <script type="module">
 import { initializeApp } from "firebase/app";
@@ -407,21 +408,14 @@ function getDob() {
   return p(di) + "/" + p(mi) + "/" + yi;
 }
 function validate() {
+  /* Demo: blocking = name + phone only. All other fields optional. */
   let ok = true;
   ok = setErr("e_name", !val("f_name")) && ok;
-  ok = setErr("e_nrc", !val("f_nrc")) && ok;
-  ok = setErr("e_education", !val("f_education")) && ok;
-  ok = setErr("e_dob", !getDob()) && ok;
-  ok = setErr("e_father", !val("f_father")) && ok;
-  ok = setErr("e_perm", !val("f_perm")) && ok;
   ok = setErr("e_phone", val("f_phone").replace(/\D/g, "").length < 7) && ok;
-  ok = setErr("e_office", !val("f_office")) && ok;
-  ok = setErr("e_photo", !images.photo) && ok;
-  ok = setErr("e_clearance", !images.clearance) && ok;
-  ok = setErr("e_education_doc", !images.education) && ok;
-  ok = setErr("e_nrc_doc", !images.nrc) && ok;
-  ok = setErr("e_sign", !val("f_sign")) && ok;
-  ok = setErr("e_declare", !$("f_declare").checked) && ok;
+  /* DOB: all three empty = fine (stored as ""); partially/invalidly filled =
+     show the inline hint, but do not block submission in the demo. */
+  const dobTouched = !!(val("dob_d") || val("dob_m") || val("dob_y"));
+  setErr("e_dob", dobTouched && !getDob());
   return ok;
 }
 
@@ -431,7 +425,7 @@ $("btn-submit").addEventListener("click", async () => {
   const errBox = $("submit-err");
   errBox.classList.remove("show");
   if (!validate()) {
-    errBox.textContent = "⚠️ * ပြထားသော အချက်များ အားလုံး ဖြည့်ပြီး ဓာတ်ပုံများ တင်ပြီးမှ တင်သွင်းနိုင်ပါမည်။ အနီရောင် အမှတ်ပြ နေရာများ ပြန်စစ်ပါ။";
+    errBox.textContent = "⚠️ အမည် နှင့် ဖုန်း နံပါတ် ဖြည့်ပြီးမှ တင်သွင်းနိုင်ပါမည်။ အနီရောင် အမှတ်ပြ နေရာများ ပြန်စစ်ပါ။";
     errBox.classList.add("show");
     return;
   }
@@ -460,7 +454,7 @@ $("btn-submit").addEventListener("click", async () => {
       name: val("f_name"),
       nrc: val("f_nrc"),
       education: val("f_education"),
-      dob: getDob(),
+      dob: getDob() || "",
       fatherName: val("f_father"),
       item6: val("f_item6"),
       permAddress: val("f_perm"),
@@ -480,7 +474,7 @@ $("btn-submit").addEventListener("click", async () => {
       ["doc_nrc", images.nrc]
     ];
     for (const [fid, data] of fileDocs) {
-      await setDoc(doc(db, "applications", appNo, "files", fid), { data: data });
+      if (data) await setDoc(doc(db, "applications", appNo, "files", fid), { data: data });
     }
     await setDoc(doc(db, "app_status", appNo), {
       phone: val("f_phone"),
