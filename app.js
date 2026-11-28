@@ -1505,6 +1505,7 @@ async function viewApplications(view) {
     '<option value="">အားလုံး</option>' +
     APP_STATUSES.map(s => '<option value="' + s[0] + '">' + s[1] + "</option>").join("") +
     "</select></div>" +
+    '<button class="btn btn-navy btn-sm" id="app-export" style="margin-bottom:10px">📊 Excel ထုတ်ရန်</button>' +
     '<div id="app-list"><p class="note">⏳ ဖတ်နေသည်…</p></div>' + msgHtml("app-msg") + "</div>";
   wireCourseInfoForm();
   let list = [];
@@ -1532,7 +1533,50 @@ async function viewApplications(view) {
     ).join("") : '<p class="empty">လျှောက်လွှာ မရှိသေးပါ။</p>';
   };
   document.getElementById("app-filter").addEventListener("change", draw);
+  document.getElementById("app-export").addEventListener("click", () => exportApplications(list));
   draw();
+}
+
+/* CSV (Excel-openable) export of the applications list — respects the
+   status filter currently selected on the list page. */
+function fmtDatePlain(v) {
+  const d = toDate(v);
+  if (!d) return "";
+  return String(d.getDate()).padStart(2, "0") + "/" +
+    String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear();
+}
+function csvCell(v) {
+  const s = String(v == null ? "" : v);
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function exportApplications(list) {
+  const sel = document.getElementById("app-filter");
+  const f = sel ? sel.value : "";
+  const rows = f ? list.filter(a => (a.status || "received") === f) : list.slice();
+  const head = ["လျှောက်လွှာ နံပါတ်", "တင်သွင်းရက်", "အခြေအနေ", "သင်တန်း အမှတ်စဉ်",
+    "အမည်", "မှတ်ပုံတင်", "ပညာ အရည်အချင်း", "မွေးသက္ကရာဇ်", "အဘအမည်", "အဘာသာ",
+    "အမြဲတမ်း လိပ်စာ", "ဆက်သွယ်ရန် လိပ်စာ", "Email", "ဖုန်း", "လက်ရှိ အလုပ်အကိုင်", "တင်သွင်းရာ ရုံး"];
+  const lines = [head.map(csvCell).join(",")];
+  rows.forEach(a => {
+    lines.push([
+      a.appNo, fmtDatePlain(a.createdAt), appStatusLabel(a.status), a.batch,
+      a.name, a.nrc, a.education,
+      typeof a.dob === "string" ? a.dob : fmtDatePlain(a.dob),
+      a.fatherName, a.item6, a.permAddress, a.contactAddress, a.email,
+      a.phone, a.occupation, a.office
+    ].map(csvCell).join(","));
+  });
+  const now = new Date();
+  const fname = "ei-applications-" + now.getFullYear() +
+    String(now.getMonth() + 1).padStart(2, "0") +
+    String(now.getDate()).padStart(2, "0") + ".csv";
+  const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = fname;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  showMsg("app-msg", "✔ လျှောက်လွှာ " + myNum(rows.length) + " စောင် ကို Excel ဖိုင် ထုတ်ပြီးပါပြီ။", "good");
 }
 
 async function viewApplicationDetail(view, appNo) {
@@ -1558,6 +1602,7 @@ async function viewApplicationDetail(view, appNo) {
     '<p><a class="linkish" href="#/applications">← လျှောက်လွှာများ</a></p>' +
     '<div class="card"><h2>📥 ' + esc(a.appNo) +
     ' <span class="chip" id="apd-chip">' + esc(appStatusLabel(a.status)) + "</span></h2>" +
+    '<button class="btn btn-navy btn-sm" id="apd-print" style="margin:2px 0 6px">🖨 Print ထုတ်ရန်</button>' +
     row("အမည်", a.name) +
     row("မှတ်ပုံတင် အမှတ်", a.nrc) +
     row("ပညာ အရည်အချင်း", a.education) +
@@ -1591,6 +1636,8 @@ async function viewApplicationDetail(view, appNo) {
         showMsg("apd-msg", "✔ အဆင့် ပြောင်းပြီးပါပြီ — " + appStatusLabel(st), "good");
       } catch (e) { showMsg("apd-msg", friendlyError(e), "err"); }
     }));
+  const printBtn = document.getElementById("apd-print");
+  if (printBtn) printBtn.addEventListener("click", () => printApplication(a, printBtn));
   const filesEl = document.getElementById("apd-files");
   const parts = [];
   for (const pair of APP_FILE_LABELS) {
@@ -1609,6 +1656,81 @@ async function viewApplicationDetail(view, appNo) {
     }
   }
   if (filesEl) filesEl.innerHTML = parts.join("");
+}
+
+/* Print one application in the official form (ပုံစံ) layout: the hidden
+   #print-area is filled on demand and @media print CSS in styles.css
+   shows only it. window.print() is fine in a real browser. */
+function getPrintArea() {
+  let el = document.getElementById("print-area");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "print-area";
+    document.body.appendChild(el);
+  }
+  return el;
+}
+
+async function printApplication(a, btn) {
+  const old = btn ? btn.textContent : "";
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ ပြင်ဆင်နေသည်…"; }
+  try {
+    const files = {};
+    for (const pair of APP_FILE_LABELS) {
+      try {
+        const fs = await getDoc(doc(db, "applications", a.appNo, "files", pair[0]));
+        if (fs.exists() && fs.data().data) files[pair[0]] = fs.data().data;
+      } catch (e) { /* missing/unreadable — printed as not submitted */ }
+    }
+    const v = x => esc(x == null || x === "" ? "—" : x);
+    const item = (n, label, val) =>
+      '<div class="pf-item"><span class="pf-lb">' + myNum(n) + "။ " + label + " — </span>" + v(val) + "</div>";
+    const attLine = (sub, label, key) =>
+      '<div class="pf-sub">(' + sub + ") " + label + " — " +
+      (files[key] ? "တင်ထားပါသည် ✔" : "မတင်ထားပါ") + "</div>";
+    const photo = files.photo
+      ? '<img class="pf-photo" src="' + esc(files.photo) + '" alt="ဓာတ်ပုံ">'
+      : '<div class="pf-photo pf-empty">ဓာတ်ပုံ</div>';
+    let h =
+      '<div class="pf-head">စက်မှုနှင့် အသေးစား၊ အလယ်စား နှင့် အလတ်စား စီးပွားရေးလုပ်ငန်းများ ဖွံ့ဖြိုးတိုးတက်ရေးဝန်ကြီးဌာန<br>' +
+      "စက်မှုကြီးကြပ်ရေးနှင့် စစ်ဆေးရေးဦးစီးဌာန<br>လျှပ်စစ်စစ်ဆေးရေးဌာန</div>" +
+      '<div class="pf-title">လျှပ်စစ်ကျွမ်းကျင်မှုအခြေခံသင်တန်း အမှတ်စဉ် ( ' + esc(a.batch || "") + " ) လျှောက်လွှာပုံစံ</div>" +
+      photo +
+      item(1, "အမည်", a.name) +
+      item(2, "မှတ်ပုံတင် အမှတ်", a.nrc) +
+      item(3, "ပညာ အရည်အချင်း", a.education) +
+      item(4, "မွေးသက္ကရာဇ်", typeof a.dob === "string" ? a.dob : fmtDate(a.dob)) +
+      item(5, "အဘအမည်", a.fatherName) +
+      item(6, "အဘာသာ (မှတ်ပုံတင်အမှတ် နိုင်ငံသား/နိုင်ငံခြားသား)", a.item6) +
+      '<div class="pf-item"><span class="pf-lb">' + myNum(7) + "။ လိပ်စာ</span></div>" +
+      '<div class="pf-sub">(က) အမြဲတမ်း လိပ်စာ — ' + v(a.permAddress) + "</div>" +
+      '<div class="pf-sub">(ခ) ဆက်သွယ်ရန် လိပ်စာ — ' + v(a.contactAddress) + "</div>" +
+      '<div class="pf-sub">(ဂ) Email — ' + v(a.email) + " ၊ ဖုန်း — " + v(a.phone) + "</div>" +
+      item(8, "လက်ရှိ အလုပ်အကိုင်", a.occupation) +
+      item(9, "တင်သွင်းရာ ရုံး", a.office) +
+      '<div class="pf-item"><span class="pf-lb">' + myNum(10) + "။ ပူးတွဲတင်ပြချက်များ</span></div>" +
+      attLine("က", "ထောက်ခံစာ (ရဲစခန်း/ရပ်ကွက်)", "doc_clearance") +
+      attLine("ခ", "ပညာအရည်အချင်း လက်မှတ် မိတ္တူ", "doc_education") +
+      attLine("ဂ", "မှတ်ပုံတင် မိတ္တူ", "doc_nrc") +
+      '<div class="pf-clear"></div>' +
+      '<div class="pf-meta">လျှောက်လွှာ နံပါတ် — ' + esc(a.appNo) +
+      "<br>တင်သွင်းရက် — " + esc(fmtDateTime(a.createdAt)) + "</div>" +
+      '<div class="pf-decl">အထက်ပါ အချက်အလက်များ မှန်ကန်ကြောင်း လက်မှတ်ရေးထိုး လျှောက်ထားအပ်ပါသည်။</div>' +
+      '<div class="pf-sign">လျှောက်ထားသူ လက်မှတ်: ' + v(a.signName) +
+      "<br>ရက်စွဲ: " + esc(fmtDate(a.createdAt)) + "</div>";
+    const attImgs = [["doc_clearance", "ထောက်ခံစာ (ရဲစခန်း/ရပ်ကွက်)"],
+      ["doc_education", "ပညာအရည်အချင်း လက်မှတ် မိတ္တူ"],
+      ["doc_nrc", "မှတ်ပုံတင် မိတ္တူ"]]
+      .filter(p => files[p[0]])
+      .map(p => "<h3>" + p[1] + '</h3><img src="' + esc(files[p[0]]) + '" alt="' + p[1] + '">')
+      .join("");
+    if (attImgs) h += '<div class="pf-attach">' + attImgs + "</div>";
+    getPrintArea().innerHTML = h;
+    window.print();
+  } catch (e) {
+    showMsg("apd-msg", friendlyError(e), "err");
+  }
+  if (btn) { btn.disabled = false; btn.textContent = old || "🖨 Print ထုတ်ရန်"; }
 }
 
 /* ================= INIT ================= */

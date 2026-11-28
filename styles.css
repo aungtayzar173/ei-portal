@@ -113,3 +113,26 @@ footer.site{text-align:center;margin-top:26px}
 footer.site p{background:#fff3cd;border:1px solid #f5b301;color:#6d5200;border-radius:10px;padding:10px;font-size:12.5px}
 .empty{padding:16px 4px;color:#66707e;font-size:14px}
 .loading{text-align:center;padding:34px 0;color:#66707e}
+
+/* print — application form (ပုံစံ); #print-area is filled by app.js on demand */
+#print-area{display:none}
+@media print{
+  @page{size:A4;margin:13mm}
+  body{background:#fff}
+  .wrap{display:none!important}
+  #print-area{display:block!important;color:#000;font-size:14px;line-height:1.7}
+  #print-area .pf-head{text-align:center;font-weight:700;line-height:1.65}
+  #print-area .pf-title{text-align:center;font-weight:700;font-size:16.5px;margin:16px 0 14px}
+  #print-area .pf-photo{float:right;width:108px;height:138px;object-fit:cover;border:1.5px solid #000;margin:0 0 10px 14px}
+  #print-area .pf-empty{display:flex;align-items:center;justify-content:center;font-size:12px;color:#666}
+  #print-area .pf-item{margin:8px 0}
+  #print-area .pf-lb{font-weight:700}
+  #print-area .pf-sub{margin:4px 0 4px 28px}
+  #print-area .pf-clear{clear:both}
+  #print-area .pf-meta{margin-top:18px}
+  #print-area .pf-decl{margin-top:14px}
+  #print-area .pf-sign{margin-top:22px;text-align:right;line-height:1.8}
+  #print-area .pf-attach{page-break-before:always}
+  #print-area .pf-attach h3{font-size:14.5px;margin:16px 0 8px}
+  #print-area .pf-attach img{display:block;max-width:100%;max-height:235mm;page-break-inside:avoid}
+}
