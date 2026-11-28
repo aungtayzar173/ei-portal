@@ -9,7 +9,7 @@ import {
 } from "firebase/auth";
 import {
   getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc,
-  collection, query, where, getDocs, serverTimestamp, Timestamp, writeBatch
+  collection, query, where, getDocs, orderBy, serverTimestamp, Timestamp, writeBatch
 } from "firebase/firestore";
 /* NOTE: Firebase Storage is NOT used (it requires the Blaze billing plan).
    Direct library uploads are stored inside Firestore itself, split into
@@ -199,6 +199,7 @@ function renderNav() {
     links.push(item("#/internal", "📢 ဌာနတွင်း", "internal"));
     links.push(item("#/directory", "👥 အဖွဲ့ဝင်စာရင်း", "directory"));
     links.push(item("#/account", "⚙️ Account", "account"));
+    if (isStaff()) links.push(item("#/applications", "📥 လျှောက်လွှာများ", "applications"));
     if (isStaff()) links.push(item("#/admin", "🛠 Admin", "admin"));
   } else if (state.user) {
     links.push(item("#/waiting", "⏳ စောင့်ဆိုင်းဆဲ", "waiting"));
@@ -231,6 +232,8 @@ async function render() {
     if (page === "internal") return viewInternal(view);
     if (page === "directory") return viewDirectory(view);
     if (page === "account") return viewAccount(view);
+    if (page === "applications") return viewApplications(view);
+    if (page === "application") return viewApplicationDetail(view, r[1]);
     if (page === "admin") return viewAdmin(view, r[1] || "approvals");
     view.innerHTML = '<div class="card"><h2>စာမျက်နှာ မတွေ့ပါ</h2><p><a href="#/">← ပင်မသို့</a></p></div>';
   } catch (e) {
@@ -1422,6 +1425,190 @@ async function adminRoles(body) {
         showMsg("ro-msg", "✔ မှတ်တမ်း ဖျက်ပြီးပါပြီ။", "good");
       } catch (e) { showMsg("ro-msg", friendlyError(e), "err"); }
     }));
+}
+
+/* ================= APPLICATIONS (Admin Team only) =================
+   Course applications submitted from the public applicant app land in
+   the `applications` collection (doc id = appNo). Attached images live
+   as base64 docs under applications/{appNo}/files/{key}. The public
+   status mirror lives in app_status/{appNo} — status changes here must
+   update BOTH docs so applicants see the new status immediately. */
+const APP_STATUSES = [
+  ["received", "လက်ခံပြီး"],
+  ["reviewing", "စိစစ်ဆဲ"],
+  ["approved", "ခွင့်ပြု"],
+  ["rejected", "မခွင့်ပြု"]
+];
+function appStatusLabel(s) {
+  const f = APP_STATUSES.find(x => x[0] === s);
+  return f ? f[1] : (s || "လက်ခံပြီး");
+}
+const APP_FILE_LABELS = [
+  ["photo", "📷 ဓာတ်ပုံ"],
+  ["doc_clearance", "ရဲစခန်း/ရပ်ကွက် ထောက်ခံစာ"],
+  ["doc_education", "ပညာအရည်အချင်း လက်မှတ် မိတ္တူ"],
+  ["doc_nrc", "မှတ်ပုံတင် မိတ္တူ"]
+];
+const COURSE_INFO_FIELDS = [
+  ["courseName", "သင်တန်း အမည်"],
+  ["batch", "သင်တန်း အမှတ်စဉ် (အကြိမ်တိုင်း ပြင်ထည့်ရန် — ပုံသေ မရှိ)"],
+  ["startDate", "ဖွင့်မည့် ရက်"],
+  ["duration", "ကြာချိန်"],
+  ["venue", "နေရာ"],
+  ["eligibility", "တက်လို့ ရသူ (အရည်အချင်း သတ်မှတ်ချက်)"],
+  ["deadline", "လျှောက် နောက်ဆုံးရက်"],
+  ["seats", "လူ ကန့်သတ်"],
+  ["contactPhone", "ရုံး ဆက်သွယ် ဖုန်း"],
+  ["feeText", "သင်တန်းကြေး"]
+];
+const COURSE_FEE_DEFAULT = "အခမဲ့ (သင်တန်းကြေး မရှိ)";
+
+function courseInfoCardHtml() {
+  return '<div class="card"><h2>🎓 သင်တန်း ကြေညာချက် ပြင်</h2>' +
+    '<p class="note">လျှောက်သူ app ၏ ကြေညာချက် စာမျက်နှာတွင် ပေါ်မည့် အချက်များ။ အမှတ်စဉ်ကို အကြိမ်တိုင်း ဒီမှာ ပြင်ထည့်ပါ။</p>' +
+    COURSE_INFO_FIELDS.map(f =>
+      '<div class="field"><label>' + f[1] + '</label><input id="ci-' + f[0] + '" type="text"></div>').join("") +
+    '<button class="btn btn-navy" id="ci-save">သိမ်းမည်</button>' + msgHtml("ci-msg") + "</div>";
+}
+
+async function wireCourseInfoForm() {
+  const $ = id => document.getElementById(id);
+  try {
+    const snap = await getDoc(doc(db, "course_info", "current"));
+    const data = snap.exists() ? snap.data() : {};
+    COURSE_INFO_FIELDS.forEach(f => {
+      const el = $("ci-" + f[0]);
+      if (el) el.value = data[f[0]] || (f[0] === "feeText" ? COURSE_FEE_DEFAULT : "");
+    });
+  } catch (e) { showMsg("ci-msg", friendlyError(e), "err"); }
+  const btn = $("ci-save");
+  if (!btn) return;
+  btn.addEventListener("click", async () => {
+    const data = { updatedAt: serverTimestamp() };
+    COURSE_INFO_FIELDS.forEach(f => { data[f[0]] = $("ci-" + f[0]).value.trim(); });
+    btn.disabled = true;
+    try {
+      await setDoc(doc(db, "course_info", "current"), data, { merge: true });
+      showMsg("ci-msg", "✔ သိမ်းပြီးပါပြီ။", "good");
+    } catch (e) { showMsg("ci-msg", friendlyError(e), "err"); }
+    btn.disabled = false;
+  });
+}
+
+async function viewApplications(view) {
+  if (!guardStaff(view)) return;
+  view.innerHTML =
+    '<p><span class="badge navy">📥 ' + AUTHOR_LABEL + ' သာ</span></p>' +
+    courseInfoCardHtml() +
+    '<div class="card"><h2>📥 လျှောက်လွှာများ</h2>' +
+    '<div class="field"><label>အဆင့် အလိုက် စစ်ထုတ်</label><select id="app-filter">' +
+    '<option value="">အားလုံး</option>' +
+    APP_STATUSES.map(s => '<option value="' + s[0] + '">' + s[1] + "</option>").join("") +
+    "</select></div>" +
+    '<div id="app-list"><p class="note">⏳ ဖတ်နေသည်…</p></div>' + msgHtml("app-msg") + "</div>";
+  wireCourseInfoForm();
+  let list = [];
+  try {
+    const snap = await getDocs(query(collection(db, "applications"), orderBy("createdAt", "desc")));
+    snap.forEach(d => list.push(Object.assign({ appNo: d.id }, d.data())));
+  } catch (e) {
+    const el = document.getElementById("app-list");
+    if (el) el.innerHTML = '<p class="empty">ဖတ်၍ မရပါ — ' + esc(friendlyError(e)) + "</p>";
+    return;
+  }
+  const draw = () => {
+    const sel = document.getElementById("app-filter");
+    const el = document.getElementById("app-list");
+    if (!sel || !el) return;
+    const rows = sel.value ? list.filter(a => (a.status || "received") === sel.value) : list;
+    el.innerHTML = rows.length ? rows.map(a =>
+      '<div class="rowline"><div class="who"><b>' + esc(a.name || "—") +
+      ' <span class="chip">' + esc(appStatusLabel(a.status)) + "</span></b>" +
+      '<span class="note">' + esc(a.appNo) + " · " + esc(a.phone || "") +
+      (a.office ? " · " + esc(a.office) : "") +
+      (a.batch ? " · အမှတ်စဉ် " + esc(a.batch) : "") +
+      "<br>" + fmtDateTime(a.createdAt) + "</span></div>" +
+      '<div class="acts"><a class="dl" href="#/application/' + encodeURIComponent(a.appNo) + '">ဖွင့်</a></div></div>'
+    ).join("") : '<p class="empty">လျှောက်လွှာ မရှိသေးပါ။</p>';
+  };
+  document.getElementById("app-filter").addEventListener("change", draw);
+  draw();
+}
+
+async function viewApplicationDetail(view, appNo) {
+  if (!guardStaff(view)) return;
+  if (!appNo) { navTo("#/applications"); return; }
+  appNo = decodeURIComponent(appNo);
+  view.innerHTML = '<p><a class="linkish" href="#/applications">← လျှောက်လွှာများ</a></p>' +
+    '<div class="card"><p class="note">⏳ ဖတ်နေသည်…</p></div>';
+  let a = null;
+  try {
+    const snap = await getDoc(doc(db, "applications", appNo));
+    if (snap.exists()) a = Object.assign({ appNo: snap.id }, snap.data());
+  } catch (e) { /* handled below */ }
+  if (!a) {
+    view.innerHTML = '<p><a class="linkish" href="#/applications">← လျှောက်လွှာများ</a></p>' +
+      '<div class="card"><h2>မတွေ့ပါ</h2><p class="note">ဤလျှောက်လွှာ မရှိပါ။</p></div>';
+    return;
+  }
+  const row = (label, val) =>
+    '<div class="rowline"><div class="who"><span class="note">' + label + "</span><b>" +
+    esc(val == null || val === "" ? "—" : val) + "</b></div></div>";
+  view.innerHTML =
+    '<p><a class="linkish" href="#/applications">← လျှောက်လွှာများ</a></p>' +
+    '<div class="card"><h2>📥 ' + esc(a.appNo) +
+    ' <span class="chip" id="apd-chip">' + esc(appStatusLabel(a.status)) + "</span></h2>" +
+    row("အမည်", a.name) +
+    row("မှတ်ပုံတင် အမှတ်", a.nrc) +
+    row("ပညာ အရည်အချင်း", a.education) +
+    row("မွေးသက္ကရာဇ်", typeof a.dob === "string" ? a.dob : fmtDate(a.dob)) +
+    row("အဘအမည်", a.fatherName) +
+    row("အဘာသာ (မှတ်ပုံတင်အမှတ် နိုင်ငံသား/နိုင်ငံခြားသား)", a.item6) +
+    row("အမြဲတမ်း နေရပ်လိပ်စာ", a.permAddress) +
+    row("ဆက်သွယ်ရန် လိပ်စာ", a.contactAddress) +
+    row("Email", a.email) +
+    row("ဖုန်း", a.phone) +
+    row("လက်ရှိ အလုပ်အကိုင်", a.occupation) +
+    row("တင်သွင်းရာ ရုံး", a.office) +
+    row("လက်မှတ် (အမည်)", a.signName) +
+    row("သင်တန်း အမှတ်စဉ်", a.batch) +
+    row("တင်သည့်ရက်", fmtDateTime(a.createdAt)) +
+    '<h3>အဆင့် ပြောင်းရန်</h3>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+    APP_STATUSES.map(s => '<button class="toggle" data-app-status="' + s[0] + '">' + s[1] + "</button>").join("") +
+    "</div>" + msgHtml("apd-msg") + "</div>" +
+    '<div class="card"><h2>🖼 ပူးတွဲ ဓာတ်ပုံများ</h2><div id="apd-files"><p class="note">⏳ ဖတ်နေသည်…</p></div></div>';
+  view.querySelectorAll("[data-app-status]").forEach(b =>
+    b.addEventListener("click", async () => {
+      const st = b.getAttribute("data-app-status");
+      try {
+        await updateDoc(doc(db, "applications", appNo),
+          { status: st, updatedAt: serverTimestamp() });
+        await setDoc(doc(db, "app_status", appNo),
+          { status: st, updatedAt: serverTimestamp() }, { merge: true });
+        const chip = document.getElementById("apd-chip");
+        if (chip) chip.textContent = appStatusLabel(st);
+        showMsg("apd-msg", "✔ အဆင့် ပြောင်းပြီးပါပြီ — " + appStatusLabel(st), "good");
+      } catch (e) { showMsg("apd-msg", friendlyError(e), "err"); }
+    }));
+  const filesEl = document.getElementById("apd-files");
+  const parts = [];
+  for (const pair of APP_FILE_LABELS) {
+    const key = pair[0], label = pair[1];
+    try {
+      const fs = await getDoc(doc(db, "applications", appNo, "files", key));
+      if (fs.exists() && fs.data().data) {
+        parts.push('<div class="ann"><b class="t">' + label + "</b>" +
+          '<img src="' + esc(fs.data().data) + '" alt="' + label +
+          '" style="max-width:100%;border-radius:10px;margin-top:6px"></div>');
+      } else {
+        parts.push('<div class="ann"><b class="t">' + label + '</b><p class="note">မတင်ထားပါ။</p></div>');
+      }
+    } catch (e) {
+      parts.push('<div class="ann"><b class="t">' + label + '</b><p class="note">ဖတ်၍ မရပါ။</p></div>');
+    }
+  }
+  if (filesEl) filesEl.innerHTML = parts.join("");
 }
 
 /* ================= INIT ================= */
