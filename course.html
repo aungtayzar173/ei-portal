@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>သင်တန်း လျှောက်လွှာ</title>
+<script type="importmap">
+{
+  "imports": {
+    "firebase/app": "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js",
+    "firebase/firestore": "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"
+  }
+}
+</script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Noto Sans Myanmar", "Myanmar Text", sans-serif; background: #eef1f6; color: #1c2430; }
+  header { background: #7a1010; color: #fff; padding: 16px 14px 12px; text-align: center; }
+  header .dept { font-size: 12.5px; line-height: 1.7; opacity: .92; }
+  header h1 { font-size: 20px; margin-top: 6px; }
+  main { max-width: 560px; margin: 0 auto; padding: 14px 12px 30px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px 14px; margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .card h2 { font-size: 16.5px; margin-bottom: 10px; color: #7a1010; }
+  .info-row { display: flex; padding: 7px 0; border-bottom: 1px solid #eef1f6; font-size: 14.5px; line-height: 1.6; }
+  .info-row:last-child { border-bottom: none; }
+  .info-row .k { flex: 0 0 42%; color: #5a6577; }
+  .info-row .v { flex: 1; font-weight: 600; }
+  .btn { display: block; width: 100%; padding: 13px; border: none; border-radius: 10px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 10px; font-family: inherit; }
+  .btn-primary { background: #7a1010; color: #fff; }
+  .btn-secondary { background: #fff; color: #7a1010; border: 2px solid #7a1010; }
+  .btn:disabled { opacity: .55; }
+  label.flabel { display: block; font-size: 14.5px; font-weight: 600; margin: 13px 0 5px; line-height: 1.55; }
+  label.flabel .req { color: #c0392b; }
+  input[type=text], input[type=tel], input[type=email], select, textarea {
+    width: 100%; padding: 10px; font-size: 15.5px; border: 1.5px solid #c3cad4; border-radius: 8px; font-family: inherit; background: #fff; }
+  textarea { min-height: 62px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: #7a1010; }
+  .dobrow { display: flex; gap: 8px; align-items: center; }
+  .dobrow input { text-align: center; }
+  .dobrow span { font-size: 17px; color: #5a6577; }
+  .err { color: #c0392b; font-size: 13px; margin-top: 4px; display: none; line-height: 1.5; }
+  .err.show { display: block; }
+  .summary-err { background: #fdecea; border: 1px solid #e5a09a; color: #8c2318; border-radius: 8px; padding: 10px 12px; font-size: 14px; line-height: 1.6; display: none; margin-top: 12px; }
+  .summary-err.show { display: block; }
+  .upload-box { border: 1.5px dashed #9aa5b5; border-radius: 10px; padding: 12px; text-align: center; }
+  .upload-box img { max-width: 100%; max-height: 190px; border-radius: 8px; margin-top: 9px; display: none; }
+  .upload-box .pick { display: inline-block; background: #eef1f6; border: 1px solid #c3cad4; padding: 9px 18px; border-radius: 8px; font-size: 14.5px; font-weight: 600; cursor: pointer; }
+  .upload-box .fname { font-size: 12.5px; color: #5a6577; margin-top: 6px; word-break: break-all; }
+  .declare { display: flex; gap: 9px; align-items: flex-start; margin-top: 15px; font-size: 14.5px; line-height: 1.6; }
+  .declare input { width: 20px; height: 20px; margin-top: 2px; flex: 0 0 auto; }
+  .note { font-size: 13px; color: #5a6577; line-height: 1.65; margin-top: 8px; }
+  .status-badge { display: inline-block; padding: 8px 16px; border-radius: 999px; font-size: 16.5px; font-weight: 700; margin: 8px 0; }
+  .st-received { background: #e8eefc; color: #274b9f; }
+  .st-reviewing { background: #fff3d6; color: #8a6100; }
+  .st-approved { background: #dff5e1; color: #1c6b2a; }
+  .st-rejected { background: #fdecea; color: #a02a1e; }
+  .appno-big { font-size: 27px; font-weight: 800; letter-spacing: .5px; color: #7a1010; text-align: center; margin: 10px 0 4px; }
+  .center { text-align: center; }
+  footer { text-align: center; font-size: 12px; color: #8a94a5; padding: 6px 0 22px; }
+  .loading { text-align: center; color: #5a6577; font-size: 14px; padding: 14px 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="dept">စက်မှုကြီးကြပ်ရေးနှင့် စစ်ဆေးရေးဦးစီးဌာန<br>လျှပ်စစ်စစ်ဆေးရေးဌာန</div>
+  <h1>🎓 သင်တန်း လျှောက်လွှာ</h1>
+</header>
+<main>
+
+  <!-- ===== View 1: ကြေညာချက် ===== -->
+  <section id="view-home">
+    <div class="card">
+      <h2>📢 သင်တန်း ကြေညာချက်</h2>
+      <div id="course-loading" class="loading">သင်တန်း အချက်အလက် ဖတ်နေသည်…</div>
+      <h3 id="course-name" style="font-size:17px; line-height:1.6; display:none;"></h3>
+      <div id="course-rows"></div>
+      <p class="note" id="course-offline" style="display:none;">⚠️ အင်တာနက် ချိတ်ဆက်၍ မရသေးပါ — အချက်အလက် အပြည့်အစုံ မပြနိုင်သေးပါ။ လျှောက်လွှာ တင်ရန် အင်တာနက် လိုအပ်ပါသည်။</p>
+    </div>
+    <button class="btn btn-primary" id="btn-to-form">📝 လျှောက်လွှာ တင်ရန်</button>
+    <button class="btn btn-secondary" id="btn-to-status">🔍 အဆင့် စစ်ရန်</button>
+    <p class="note center">လျှောက်လွှာ တင်ပြီးပါက ရရှိသော လျှောက်လွှာ နံပါတ် နှင့် ဖုန်း နံပါတ်ဖြင့် မိမိ လျှောက်လွှာ အဆင့်ကို ပြန်စစ်နိုင်ပါသည်။</p>
+  </section>
+
+  <!-- ===== View 2: လျှောက်လွှာ ဖောင် ===== -->
+  <section id="view-form" style="display:none;">
+    <div class="card">
+      <h2>📝 လျှောက်လွှာ ဖြည့်ရန်</h2>
+      <p class="note">* ပြထားသော အချက်များ မဖြစ်မနေ ဖြည့်ရပါမည်။ မွေးသက္ကရာဇ် ကို မှတ်ပုံတင် ကဒ်ပြားတွင် ပါရှိသော အတိုင်း ဖြည့်ပါ။</p>
+
+      <label class="flabel" for="f_name">၁။ အမည် <span class="req">*</span></label>
+      <input type="text" id="f_name" autocomplete="name">
+      <div class="err" id="e_name">အမည် ဖြည့်ပါ</div>
+
+      <label class="flabel" for="f_nrc">၂။ မှတ်ပုံတင် အမှတ် <span class="req">*</span></label>
+      <input type="text" id="f_nrc" placeholder="ဥပမာ ၅/မကန(နိုင်)၁၂၃၄၅၆">
+      <div class="err" id="e_nrc">မှတ်ပုံတင် အမှတ် ဖြည့်ပါ</div>
+
+      <label class="flabel" for="f_education">၃။ ပညာ အရည်အချင်း <span class="req">*</span></label>
+      <textarea id="f_education" placeholder="ဘွဲ့/ဒီပလိုမာ/အောင်လက်မှတ် နှင့် လျှပ်စစ် သင်တန်း အတွေ့အကြုံ"></textarea>
+      <div class="err" id="e_education">ပညာ အရည်အချင်း ဖြည့်ပါ</div>
+
+      <label class="flabel">၄။ မွေးသက္ကရာဇ် (ရက်/လ/နှစ်) <span class="req">*</span></label>
+      <div class="dobrow">
+        <input type="tel" id="dob_d" inputmode="numeric" maxlength="2" placeholder="ရက်">
+        <span>/</span>
+        <input type="tel" id="dob_m" inputmode="numeric" maxlength="2" placeholder="လ">
+        <span>/</span>
+        <input type="tel" id="dob_y" inputmode="numeric" maxlength="4" placeholder="နှစ်" style="flex:1.4;">
+      </div>
+      <div class="err" id="e_dob">မွေးသက္ကရာဇ် အပြည့် မှန်မှန် ဖြည့်ပါ (ရက်/လ/နှစ်)</div>
+
+      <label class="flabel" for="f_father">၅။ အဘအမည် <span class="req">*</span></label>
+      <input type="text" id="f_father">
+      <div class="err" id="e_father">အဘအမည် ဖြည့်ပါ</div>
+
+      <label class="flabel" for="f_item6">၆။ အဘာသာ (မှတ်ပုံတင်အမှတ် နိုင်ငံသား/နိုင်ငံခြားသား)</label>
+      <input type="text" id="f_item6">
+
+      <label class="flabel" for="f_perm">၇။ အမြဲတမ်း နေရပ်လိပ်စာ <span class="req">*</span></label>
+      <textarea id="f_perm"></textarea>
+      <div class="err" id="e_perm">အမြဲတမ်း လိပ်စာ ဖြည့်ပါ</div>
+
+      <label class="flabel" for="f_contact">၈။ ဆက်သွယ်ရန် လိပ်စာ</label>
+      <textarea id="f_contact"></textarea>
+
+      <label class="flabel" for="f_email">၉။ Email</label>
+      <input type="email" id="f_email" autocomplete="email">
+
+      <label class="flabel" for="f_phone">၁၀။ Phone <span class="req">*</span></label>
+      <input type="tel" id="f_phone" autocomplete="tel" placeholder="09xxxxxxxxx">
+      <div class="err" id="e_phone">ဖုန်း နံပါတ် ဖြည့်ပါ (အဆင့် ပြန်စစ်ရန် ဤဖုန်းကို သုံးရပါမည်)</div>
+
+      <label class="flabel" for="f_occupation">၁၁။ လက်ရှိ အလုပ်အကိုင်</label>
+      <input type="text" id="f_occupation">
+
+      <label class="flabel" for="f_office">၁၂။ လျှောက်လွှာ တင်သွင်းရာ ရုံး <span class="req">*</span></label>
+      <select id="f_office">
+        <option value="">— ရွေးပါ —</option>
+        <option>နေပြည်တော်</option>
+        <option>ကချင်ပြည်နယ်</option>
+        <option>ကယားပြည်နယ်</option>
+        <option>ကရင်ပြည်နယ်</option>
+        <option>ချင်းပြည်နယ်</option>
+        <option>စစ်ကိုင်းတိုင်းဒေသကြီး</option>
+        <option>တနင်္သာရီတိုင်းဒေသကြီး</option>
+        <option>ပဲခူးတိုင်းဒေသကြီး</option>
+        <option>မကွေးတိုင်းဒေသကြီး</option>
+        <option>မန္တလေးတိုင်းဒေသကြီး</option>
+        <option>မွန်ပြည်နယ်</option>
+        <option>ရခိုင်ပြည်နယ်</option>
+        <option>ရန်ကုန်တိုင်းဒေသကြီး</option>
+        <option>ရှမ်းပြည်နယ်</option>
+        <option>ဧရာဝတီတိုင်းဒေသကြီး</option>
+      </select>
+      <div class="err" id="e_office">တင်သွင်းရာ ရုံး ရွေးပါ</div>
+
+      <label class="flabel">၁၃။ ဓာတ်ပုံ <span class="req">*</span></label>
+      <div class="upload-box">
+        <label class="pick" for="up_photo">📷 ဓာတ်ပုံ ရွေးရန်</label>
+        <input type="file" id="up_photo" accept="image/*" style="display:none;">
+        <div class="fname" id="fn_photo"></div>
+        <img id="pv_photo" alt="ဓာတ်ပုံ preview">
+      </div>
+      <div class="err" id="e_photo">ဓာတ်ပုံ တင်ပါ</div>
+
+      <label class="flabel">၁၄။ ပူးတွဲ စာရွက် ဓာတ်ပုံများ <span class="req">*</span></label>
+      <p class="note">(က) အကျင့်စာရိတ္တ ကောင်းမွန်ကြောင်း နှင့် ပြစ်မှု ကင်းရှင်းကြောင်း ထောက်ခံစာ (ရဲစခန်း သို့မဟုတ် ရပ်ကွက် အုပ်ချုပ်ရေးမှူး)</p>
+      <div class="upload-box">
+        <label class="pick" for="up_clearance">📄 ထောက်ခံစာ ရွေးရန်</label>
+        <input type="file" id="up_clearance" accept="image/*" style="display:none;">
+        <div class="fname" id="fn_clearance"></div>
+        <img id="pv_clearance" alt="ထောက်ခံစာ preview">
+      </div>
+      <div class="err" id="e_clearance">ထောက်ခံစာ ဓာတ်ပုံ တင်ပါ</div>
+
+      <p class="note" style="margin-top:12px;">(ခ) ပညာ အရည်အချင်း အောင်လက်မှတ် မိတ္တူ</p>
+      <div class="upload-box">
+        <label class="pick" for="up_education">📄 လက်မှတ် မိတ္တူ ရွေးရန်</label>
+        <input type="file" id="up_education" accept="image/*" style="display:none;">
+        <div class="fname" id="fn_education"></div>
+        <img id="pv_education" alt="လက်မှတ် preview">
+      </div>
+      <div class="err" id="e_education_doc">ပညာ လက်မှတ် မိတ္တူ ဓာတ်ပုံ တင်ပါ</div>
+
+      <p class="note" style="margin-top:12px;">(ဂ) နိုင်ငံသား စိစစ်ရေး ကဒ်ပြား မိတ္တူ</p>
+      <div class="upload-box">
+        <label class="pick" for="up_nrc">📄 မှတ်ပုံတင် မိတ္တူ ရွေးရန်</label>
+        <input type="file" id="up_nrc" accept="image/*" style="display:none;">
+        <div class="fname" id="fn_nrc"></div>
+        <img id="pv_nrc" alt="မှတ်ပုံတင် preview">
+      </div>
+      <div class="err" id="e_nrc_doc">မှတ်ပုံတင် မိတ္တူ ဓာတ်ပုံ တင်ပါ</div>
+
+      <label class="flabel" for="f_sign">၁၅။ လက်မှတ် (အမည် ရိုက်ထည့်ပါ) <span class="req">*</span></label>
+      <input type="text" id="f_sign" placeholder="လျှောက်ထားသူ အမည်">
+      <div class="err" id="e_sign">လက်မှတ် နေရာမှာ အမည် ရိုက်ထည့်ပါ</div>
+
+      <div class="declare">
+        <input type="checkbox" id="f_declare">
+        <label for="f_declare">အထက်ပါ အချက်အလက်များ မှန်ကန်ကြောင်း အတည်ပြုပါသည်။</label>
+      </div>
+      <div class="err" id="e_declare">အတည်ပြုချက် အမှန်ခြစ် ထည့်ပါ</div>
+
+      <div class="summary-err" id="submit-err"></div>
+      <button class="btn btn-primary" id="btn-submit">✅ လျှောက်လွှာ တင်မည်</button>
+      <button class="btn btn-secondary" id="btn-form-back">← နောက်သို့</button>
+      <p class="note center">တင်သည့် ရက်စွဲ: <span id="today-label"></span> (အလိုအလျောက်)</p>
+    </div>
+  </section>
+
+  <!-- ===== View 3: အောင်မြင် ===== -->
+  <section id="view-success" style="display:none;">
+    <div class="card center">
+      <h2>✅ လျှောက်လွှာ တင်ပြီး ပါပြီ</h2>
+      <p style="font-size:14.5px; line-height:1.7;">သင်၏ လျှောက်လွှာ နံပါတ်</p>
+      <div class="appno-big" id="success-appno"></div>
+      <p style="font-size:14.5px; line-height:1.7;">📌 <b>နံပါတ်ကို မှတ်ထားပါ</b> — အဆင့် ပြန်စစ်ရန် ဤနံပါတ် နှင့် တင်စဉ် သုံးခဲ့သော ဖုန်း နံပါတ် လိုအပ်ပါသည်။</p>
+      <p class="note">အဆင့်: <b>လက်ခံပြီး</b> — ရုံးဘက်မှ စိစစ်ပြီး အဆင့် ပြောင်းလဲပါက ဤ app ထဲမှာ ပြန်စစ်၍ မြင်နိုင်ပါသည်။</p>
+      <button class="btn btn-primary" id="btn-success-status">🔍 အဆင့် စစ်ရန်</button>
+      <button class="btn btn-secondary" id="btn-success-home">🏠 ပင်မ စာမျက်နှာ</button>
+    </div>
+  </section>
+
+  <!-- ===== View 4: အဆင့် စစ် ===== -->
+  <section id="view-status" style="display:none;">
+    <div class="card">
+      <h2>🔍 လျှောက်လွှာ အဆင့် စစ်ရန်</h2>
+      <label class="flabel" for="s_appno">လျှောက်လွှာ နံပါတ်</label>
+      <input type="text" id="s_appno" placeholder="ဥပမာ TR2026-0001">
+      <label class="flabel" for="s_phone">ဖုန်း နံပါတ် (တင်စဉ် သုံးခဲ့သော)</label>
+      <input type="tel" id="s_phone" placeholder="09xxxxxxxxx">
+      <div class="summary-err" id="status-err"></div>
+      <button class="btn btn-primary" id="btn-check">စစ်မည်</button>
+      <button class="btn btn-secondary" id="btn-status-back">← နောက်သို့</button>
+      <div id="status-result" style="display:none; margin-top:14px;" class="center">
+        <div class="info-row" style="text-align:left;"><div class="k">သင်တန်း</div><div class="v" id="sr-course"></div></div>
+        <div class="info-row" style="text-align:left;"><div class="k">လျှောက်လွှာ နံပါတ်</div><div class="v" id="sr-appno"></div></div>
+        <div style="margin-top:8px; font-size:14px; color:#5a6577;">လက်ရှိ အဆင့်</div>
+        <div><span class="status-badge" id="sr-badge"></span></div>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>သင်တန်း လျှောက်လွှာ v0.1 (Demo)<br>လျှပ်စစ်စစ်ဆေးရေးဌာန</footer>
+
+<script type="module">
+import { initializeApp } from "firebase/app";
+import {
+  getFirestore, doc, getDoc, setDoc, runTransaction, serverTimestamp
+} from "firebase/firestore";
+
+/* Firebase config — project ei-portal-417d4 (shared with EI Portal) */
+const firebaseConfig = {
+  apiKey: "AIzaSyDEyBR_Y9V8S2sbUEtXNVfqLUbUycaEs34",
+  authDomain: "ei-portal-417d4.firebaseapp.com",
+  projectId: "ei-portal-417d4",
+  storageBucket: "ei-portal-417d4.firebasestorage.app",
+  messagingSenderId: "348414639159",
+  appId: "1:348414639159:web:c8b0ff472df1817ff753b2"
+};
+
+const STATUS_LABELS = {
+  received:  "လက်ခံပြီး",
+  reviewing: "စိစစ်ဆဲ",
+  approved:  "ခွင့်ပြု (သင်တန်းစာရင်း ဝင်)",
+  rejected:  "မခွင့်ပြု"
+};
+const DEFAULT_COURSE = {
+  courseName: "လျှပ်စစ် ကျွမ်းကျင်မှု အခြေခံ သင်တန်း",
+  batch: "", startDate: "", duration: "", venue: "",
+  eligibility: "", deadline: "", seats: "", contactPhone: "",
+  feeText: "အခမဲ့ (သင်တန်းကြေး မရှိ)"
+};
+
+let db = null;
+let courseInfo = Object.assign({}, DEFAULT_COURSE);
+try {
+  db = getFirestore(initializeApp(firebaseConfig));
+} catch (e) { /* offline — handled below */ }
+
+const $ = id => document.getElementById(id);
+const VIEWS = ["view-home", "view-form", "view-success", "view-status"];
+function show(viewId) {
+  VIEWS.forEach(v => { $(v).style.display = (v === viewId) ? "" : "none"; });
+  window.scrollTo(0, 0);
+}
+$("btn-to-form").addEventListener("click", () => show("view-form"));
+$("btn-to-status").addEventListener("click", () => show("view-status"));
+$("btn-form-back").addEventListener("click", () => show("view-home"));
+$("btn-status-back").addEventListener("click", () => show("view-home"));
+$("btn-success-home").addEventListener("click", () => show("view-home"));
+$("btn-success-status").addEventListener("click", () => {
+  $("s_appno").value = lastAppNo || "";
+  show("view-status");
+});
+
+(function setToday() {
+  const t = new Date();
+  const p = n => String(n).padStart(2, "0");
+  $("today-label").textContent = p(t.getDate()) + "/" + p(t.getMonth() + 1) + "/" + t.getFullYear();
+})();
+
+/* ---------- ကြေညာချက်: course_info/current ---------- */
+const COURSE_ROWS = [
+  ["batch", "သင်တန်း အမှတ်စဉ်"],
+  ["startDate", "ဖွင့်မည့် ရက်"],
+  ["duration", "ကြာချိန်"],
+  ["venue", "နေရာ"],
+  ["eligibility", "တက်လို့ ရသူ"],
+  ["feeText", "သင်တန်းကြေး"],
+  ["deadline", "လျှောက် နောက်ဆုံးရက်"],
+  ["seats", "လက်ခံမည့် လူ အရေအတွက်"],
+  ["contactPhone", "ဆက်သွယ် ဖုန်း"]
+];
+function renderCourse() {
+  $("course-loading").style.display = "none";
+  const nameEl = $("course-name");
+  nameEl.textContent = courseInfo.courseName || DEFAULT_COURSE.courseName;
+  nameEl.style.display = "";
+  const wrap = $("course-rows");
+  wrap.innerHTML = "";
+  COURSE_ROWS.forEach(([key, label]) => {
+    const val = (courseInfo[key] || "").toString().trim();
+    if (!val) return; /* blank rows are hidden — batch is never hard-coded */
+    const row = document.createElement("div");
+    row.className = "info-row";
+    const k = document.createElement("div"); k.className = "k"; k.textContent = label;
+    const v = document.createElement("div"); v.className = "v"; v.textContent = val;
+    row.appendChild(k); row.appendChild(v);
+    wrap.appendChild(row);
+  });
+}
+async function loadCourse() {
+  if (!db) { renderCourse(); $("course-offline").style.display = ""; return; }
+  try {
+    const snap = await getDoc(doc(db, "course_info", "current"));
+    if (snap.exists()) {
+      courseInfo = Object.assign({}, DEFAULT_COURSE, snap.data());
+    }
+    renderCourse();
+  } catch (e) {
+    renderCourse();
+    $("course-offline").style.display = "";
+  }
+}
+loadCourse();
+
+/* ---------- ဓာတ်ပုံ: ရွေး → ချုံ့ (max 900px, JPEG 0.72) → preview ---------- */
+const images = { photo: null, clearance: null, education: null, nrc: null };
+function compressImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const MAX = 900;
+        let w = img.naturalWidth, h = img.naturalHeight;
+        const scale = Math.min(1, MAX / Math.max(w, h));
+        w = Math.round(w * scale); h = Math.round(h * scale);
+        const canvas = document.createElement("canvas");
+        canvas.width = w; canvas.height = h;
+        canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        resolve(canvas.toDataURL("image/jpeg", 0.72));
+      } catch (err) { URL.revokeObjectURL(url); reject(err); }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    };
+    img.src = url;
+  });
+}
+function wireUpload(inputId, key, fnameId, previewId) {
+  $(inputId).addEventListener("change", async ev => {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    $(fnameId).textContent = file.name;
+    try {
+      images[key] = await compressImage(file);
+      const pv = $(previewId);
+      pv.src = images[key];
+      pv.style.display = "block";
+    } catch (e) {
+      images[key] = null;
+      $(fnameId).textContent = "⚠️ ပုံ ဖတ်၍ မရပါ — နောက်တစ်ပုံ ပြန်ရွေးပါ";
+    }
+  });
+}
+wireUpload("up_photo", "photo", "fn_photo", "pv_photo");
+wireUpload("up_clearance", "clearance", "fn_clearance", "pv_clearance");
+wireUpload("up_education", "education", "fn_education", "pv_education");
+wireUpload("up_nrc", "nrc", "fn_nrc", "pv_nrc");
+
+/* ---------- စစ်ဆေး (inline errors only) ---------- */
+function setErr(id, bad) { $(id).classList.toggle("show", !!bad); return !bad; }
+function val(id) { return $(id).value.trim(); }
+function getDob() {
+  const d = val("dob_d"), m = val("dob_m"), y = val("dob_y");
+  if (!/^\d{1,2}$/.test(d) || !/^\d{1,2}$/.test(m) || !/^\d{4}$/.test(y)) return null;
+  const di = parseInt(d, 10), mi = parseInt(m, 10), yi = parseInt(y, 10);
+  if (di < 1 || di > 31 || mi < 1 || mi > 12 || yi < 1900 || yi > new Date().getFullYear()) return null;
+  const p = n => String(n).padStart(2, "0");
+  return p(di) + "/" + p(mi) + "/" + yi;
+}
+function validate() {
+  let ok = true;
+  ok = setErr("e_name", !val("f_name")) && ok;
+  ok = setErr("e_nrc", !val("f_nrc")) && ok;
+  ok = setErr("e_education", !val("f_education")) && ok;
+  ok = setErr("e_dob", !getDob()) && ok;
+  ok = setErr("e_father", !val("f_father")) && ok;
+  ok = setErr("e_perm", !val("f_perm")) && ok;
+  ok = setErr("e_phone", val("f_phone").replace(/\D/g, "").length < 7) && ok;
+  ok = setErr("e_office", !val("f_office")) && ok;
+  ok = setErr("e_photo", !images.photo) && ok;
+  ok = setErr("e_clearance", !images.clearance) && ok;
+  ok = setErr("e_education_doc", !images.education) && ok;
+  ok = setErr("e_nrc_doc", !images.nrc) && ok;
+  ok = setErr("e_sign", !val("f_sign")) && ok;
+  ok = setErr("e_declare", !$("f_declare").checked) && ok;
+  return ok;
+}
+
+/* ---------- တင်သွင်း ---------- */
+let lastAppNo = "";
+$("btn-submit").addEventListener("click", async () => {
+  const errBox = $("submit-err");
+  errBox.classList.remove("show");
+  if (!validate()) {
+    errBox.textContent = "⚠️ * ပြထားသော အချက်များ အားလုံး ဖြည့်ပြီး ဓာတ်ပုံများ တင်ပြီးမှ တင်သွင်းနိုင်ပါမည်။ အနီရောင် အမှတ်ပြ နေရာများ ပြန်စစ်ပါ။";
+    errBox.classList.add("show");
+    return;
+  }
+  if (!db) {
+    errBox.textContent = "⚠️ အင်တာနက် ချိတ်ဆက်၍ မရပါ — ခဏနေမှ ပြန်ကြိုးစားပါ။";
+    errBox.classList.add("show");
+    return;
+  }
+  const btn = $("btn-submit");
+  btn.disabled = true;
+  btn.textContent = "⏳ တင်သွင်းနေသည်… မပိတ်ပါနှင့်";
+  try {
+    /* Application number: TR<year>-NNNN from counters/course */
+    const counterRef = doc(db, "counters", "course");
+    const seq = await runTransaction(db, async tx => {
+      const snap = await tx.get(counterRef);
+      const next = (snap.exists() ? (snap.data().seq || 0) : 0) + 1;
+      tx.set(counterRef, { seq: next }, { merge: true });
+      return next;
+    });
+    const appNo = "TR" + new Date().getFullYear() + "-" + String(seq).padStart(4, "0");
+    const appRef = doc(db, "applications", appNo);
+    await setDoc(appRef, {
+      type: "course",
+      batch: (courseInfo.batch || "").toString(),
+      name: val("f_name"),
+      nrc: val("f_nrc"),
+      education: val("f_education"),
+      dob: getDob(),
+      fatherName: val("f_father"),
+      item6: val("f_item6"),
+      permAddress: val("f_perm"),
+      contactAddress: val("f_contact"),
+      email: val("f_email"),
+      phone: val("f_phone"),
+      occupation: val("f_occupation"),
+      office: val("f_office"),
+      signName: val("f_sign"),
+      status: "received",
+      createdAt: serverTimestamp()
+    });
+    const fileDocs = [
+      ["photo", images.photo],
+      ["doc_clearance", images.clearance],
+      ["doc_education", images.education],
+      ["doc_nrc", images.nrc]
+    ];
+    for (const [fid, data] of fileDocs) {
+      await setDoc(doc(db, "applications", appNo, "files", fid), { data: data });
+    }
+    await setDoc(doc(db, "app_status", appNo), {
+      phone: val("f_phone"),
+      status: "received",
+      type: "course",
+      updatedAt: serverTimestamp()
+    });
+    lastAppNo = appNo;
+    $("success-appno").textContent = appNo;
+    show("view-success");
+  } catch (e) {
+    errBox.textContent = "⚠️ တင်သွင်း၍ မရပါ — အင်တာနက် ချိတ်ဆက်မှု ပြန်စစ်ပြီး နောက်တစ်ကြိမ် ကြိုးစားပါ။ (" + (e && e.code ? e.code : "error") + ")";
+    errBox.classList.add("show");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "✅ လျှောက်လွှာ တင်မည်";
+  }
+});
+
+/* ---------- အဆင့် စစ် (app_status only, phone must match) ---------- */
+$("btn-check").addEventListener("click", async () => {
+  const errBox = $("status-err");
+  const result = $("status-result");
+  errBox.classList.remove("show");
+  result.style.display = "none";
+  const appNo = val("s_appno").toUpperCase();
+  const phone = val("s_phone");
+  const fail = msg => { errBox.textContent = msg; errBox.classList.add("show"); };
+  if (!appNo || !phone) { fail("⚠️ လျှောက်လွှာ နံပါတ် နှင့် ဖုန်း နံပါတ် နှစ်ခုလုံး ဖြည့်ပါ။"); return; }
+  if (!db) { fail("⚠️ အင်တာနက် ချိတ်ဆက်၍ မရပါ — ခဏနေမှ ပြန်ကြိုးစားပါ။"); return; }
+  const btn = $("btn-check");
+  btn.disabled = true; btn.textContent = "⏳ စစ်နေသည်…";
+  try {
+    const snap = await getDoc(doc(db, "app_status", appNo));
+    if (!snap.exists()) { fail("❌ ထို လျှောက်လွှာ နံပါတ် ကို မတွေ့ပါ — နံပါတ် မှန်/မမှန် ပြန်စစ်ပါ။"); return; }
+    const data = snap.data();
+    if ((data.phone || "").replace(/\D/g, "") !== phone.replace(/\D/g, "")) {
+      fail("❌ ဖုန်း နံပါတ် မကိုက်ပါ — လျှောက်လွှာ တင်စဉ် သုံးခဲ့သော ဖုန်း နံပါတ်ကို ထည့်ပါ။");
+      return;
+    }
+    $("sr-course").textContent = courseInfo.courseName || DEFAULT_COURSE.courseName;
+    $("sr-appno").textContent = appNo;
+    const badge = $("sr-badge");
+    badge.textContent = STATUS_LABELS[data.status] || data.status || "လက်ခံပြီး";
+    badge.className = "status-badge st-" + (data.status || "received");
+    result.style.display = "";
+  } catch (e) {
+    fail("⚠️ စစ်၍ မရပါ — အင်တာနက် ချိတ်ဆက်မှု ပြန်စစ်ပြီး နောက်တစ်ကြိမ် ကြိုးစားပါ။");
+  } finally {
+    btn.disabled = false; btn.textContent = "စစ်မည်";
+  }
+});
+</script>
+</body>
+</html>
