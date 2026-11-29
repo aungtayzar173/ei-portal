@@ -1630,7 +1630,7 @@ function exportApplications(list) {
   const f = sel ? sel.value : "";
   const rows = f ? list.filter(a => (a.status || "received") === f) : list.slice();
   const head = ["လျှောက်လွှာ နံပါတ်", "တင်သွင်းရက်", "အခြေအနေ", "သင်တန်း အမှတ်စဉ်",
-    "အမည်", "မှတ်ပုံတင်", "ပညာ အရည်အချင်း", "မွေးသက္ကရာဇ်", "အဘအမည်", "အဘာသာ",
+    "အမည်", "မှတ်ပုံတင်", "ပညာ အရည်အချင်း", "မွေးသက္ကရာဇ်", "အဘအမည်", "အဘ၏ မှတ်ပုံတင်အမှတ်",
     "အမြဲတမ်း လိပ်စာ", "ဆက်သွယ်ရန် လိပ်စာ", "Email", "ဖုန်း", "လက်ရှိ အလုပ်အကိုင်", "တင်သွင်းရာ ရုံး"];
   const lines = [head.map(csvCell).join(",")];
   rows.forEach(a => {
@@ -1684,7 +1684,7 @@ async function viewApplicationDetail(view, appNo) {
     row("ပညာ အရည်အချင်း", a.education) +
     row("မွေးသက္ကရာဇ်", typeof a.dob === "string" ? a.dob : fmtDate(a.dob)) +
     row("အဘအမည်", a.fatherName) +
-    row("အဘာသာ (မှတ်ပုံတင်အမှတ် နိုင်ငံသား/နိုင်ငံခြားသား)", a.item6) +
+    row("အဘ၏ မှတ်ပုံတင်အမှတ်", a.item6) +
     row("အမြဲတမ်း နေရပ်လိပ်စာ", a.permAddress) +
     row("ဆက်သွယ်ရန် လိပ်စာ", a.contactAddress) +
     row("Email", a.email) +
@@ -1777,7 +1777,7 @@ async function printApplication(a, btn) {
       item(3, "ပညာ အရည်အချင်း", a.education) +
       item(4, "မွေးသက္ကရာဇ်", typeof a.dob === "string" ? a.dob : fmtDate(a.dob)) +
       item(5, "အဘအမည်", a.fatherName) +
-      item(6, "အဘာသာ (မှတ်ပုံတင်အမှတ် နိုင်ငံသား/နိုင်ငံခြားသား)", a.item6) +
+      item(6, "အဘ၏ မှတ်ပုံတင်အမှတ်", a.item6) +
       '<div class="pf-item"><span class="pf-lb">' + myNum(7) + "။ လိပ်စာ</span></div>" +
       '<div class="pf-sub">(က) အမြဲတမ်း လိပ်စာ — ' + v(a.permAddress) + "</div>" +
       '<div class="pf-sub">(ခ) ဆက်သွယ်ရန် လိပ်စာ — ' + v(a.contactAddress) + "</div>" +
