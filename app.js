@@ -828,9 +828,11 @@ async function uploadLibraryFile(file, onProgress) {
     mime: file.type || "application/pdf",
     chunks: nChunks, createdBy: state.user.uid, createdAt: serverTimestamp()
   });
-  for (let start = 0; start < nChunks; start += 200) {
+  /* 8 chunks (~5.5 MB) per commit: larger batches exceed the Firestore
+     request-size limit and fail with invalid-argument on big files. */
+  for (let start = 0; start < nChunks; start += 8) {
     const batch = writeBatch(db);
-    const end = Math.min(nChunks, start + 200);
+    const end = Math.min(nChunks, start + 8);
     for (let i = start; i < end; i++) {
       const slice = buf.subarray(i * CHUNK_RAW_BYTES, (i + 1) * CHUNK_RAW_BYTES);
       batch.set(doc(db, "libraryFiles", fileId, "chunks", String(i)), { d: bytesToB64(slice) });
