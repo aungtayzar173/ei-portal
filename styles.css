@@ -48,6 +48,8 @@ nav.mainnav a.on{background:#f5b301;color:#0d1b3e;border-color:#f5b301;font-weig
 .badge.navy{background:#0d1b3e}
 .badge.grey{background:#8a94a6}
 .chip{display:inline-block;background:#e8f5e9;color:#1b7a31;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;margin-top:2px}
+.chip.warn{background:#fff3d6;color:#8a6100}
+.chip.grey{background:#eceff3;color:#5a6577}
 .ann{padding:11px 0;border-bottom:1px solid #eef1f6}
 .ann:last-child{border-bottom:none}
 .ann .dt{font-size:12px;color:#8a94a6}

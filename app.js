@@ -1515,11 +1515,140 @@ const APP_STATUSES = [
   ["received", "လက်ခံပြီး"],
   ["reviewing", "စိစစ်ဆဲ"],
   ["approved", "ခွင့်ပြု"],
-  ["rejected", "မခွင့်ပြု"]
+  ["rejected", "ခွင့်မပြု"]
 ];
 function appStatusLabel(s) {
   const f = APP_STATUSES.find(x => x[0] === s);
   return f ? f[1] : (s || "လက်ခံပြီး");
+}
+
+/* ---- Education-certificate OCR assist (flag only, NEVER auto-reject).
+   A staff member clicks "လက်မှတ် စစ်ရန်" in the detail view; Tesseract.js
+   is lazy-loaded from CDN and reads the uploaded certificate image.
+   Qualification tokens are extracted from BOTH the typed education text
+   and the OCR text with the same normaliser, then compared. ---- */
+function eduTokens(text) {
+  const raw = String(text || "");
+  const up = raw.toUpperCase();
+  const words = up.replace(/[^A-Z0-9\u1000-\u109F]+/g, " ").split(/\s+/).filter(Boolean);
+  const units = new Set(words);
+  for (let i = 0; i + 1 < words.length; i++) units.add(words[i] + words[i + 1]);
+  let run = "";
+  words.forEach(w => {
+    if (w.length === 1) { run += w; }
+    else { if (run.length > 1) units.add(run); run = ""; }
+  });
+  if (run.length > 1) units.add(run);
+  const has = w => words.indexOf(w) >= 0;
+  const out = [];
+  if (units.has("PHD") || has("DOCTOR")) out.push("PhD");
+  if (units.has("ME") || (has("MASTER") && has("ENGINEERING"))) out.push("ME");
+  if (units.has("BE") || (has("BACHELOR") && has("ENGINEERING"))) out.push("BE");
+  if (units.has("BTECH") || (has("BACHELOR") && has("TECHNOLOGY"))) out.push("B.Tech");
+  if (units.has("AGTI")) out.push("AGTI");
+  if (units.has("GTI") || (has("GOVERNMENT") && has("TECHNICAL") && has("INSTITUTE"))) out.push("GTI");
+  if (units.has("ITC") || (has("INDUSTRIAL") && has("TRAINING"))) out.push("ITC");
+  if (units.has("EP") || units.has("ELECTRICALPOWER")) out.push("EP");
+  if (units.has("EC") || has("ELECTRONICS")) out.push("EC");
+  if (has("MATRICULATION") || raw.indexOf("တက္ကသိုလ်ဝင်တန်း") >= 0 || raw.indexOf("ဆယ်တန်း") >= 0) out.push("တက္ကသိုလ်ဝင်တန်း");
+  return out;
+}
+function eduCompare(typedText, ocrText) {
+  const t = eduTokens(typedText), o = eduTokens(ocrText);
+  let result;
+  if (!o.length) result = "unknown";
+  else if (t.some(x => o.indexOf(x) >= 0)) result = "match";
+  else result = "mismatch";
+  return { result: result, typedTokens: t, tokensFound: o };
+}
+function eduResultLabel(r) {
+  return r === "match" ? "✅ ကိုက်ညီ" : r === "mismatch" ? "⚠️ စစ်ရန်လို" : "❔ ဖတ်မရ";
+}
+function eduBadgeHtml(a) {
+  if (!a.eduCheck) return ' <span class="chip grey">🔍 မစစ်ရသေး</span>';
+  if (a.eduCheck.result === "match") return ' <span class="chip">✅ ကိုက်ညီ</span>';
+  if (a.eduCheck.result === "mismatch") return ' <span class="chip warn">⚠️ စစ်ရန်လို</span>';
+  return ' <span class="chip grey">❔ ဖတ်မရ</span>';
+}
+
+let tessLibPromise = null;
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (tessLibPromise) return tessLibPromise;
+  tessLibPromise = new Promise((res, rej) => {
+    const sc = document.createElement("script");
+    sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    sc.onload = () => res(window.Tesseract);
+    sc.onerror = () => rej(new Error("OCR library ဖတ်၍ မရပါ — internet ချိတ်ဆက်မှု လိုအပ်သည်။"));
+    document.head.appendChild(sc);
+  });
+  return tessLibPromise;
+}
+function eduBlockHtml(a) {
+  const ec = a.eduCheck;
+  let cur;
+  if (!ec) {
+    cur = '<p class="note">လက်မှတ် စစ်ဆေးမှု မလုပ်ရသေးပါ။</p>';
+  } else {
+    cur = '<p style="margin:4px 0">' + eduBadgeHtml(a) +
+      ' <span class="note">' + fmtDateTime(ec.at) + (ec.by ? " · " + esc(ec.by) : "") + "</span></p>" +
+      (ec.tokensFound && ec.tokensFound.length
+        ? '<p class="note">လက်မှတ်ပေါ်တွင် တွေ့သော အရည်အချင်း: ' + esc(ec.tokensFound.join(", ")) + "</p>" : "") +
+      (ec.ocrText
+        ? '<p class="note">OCR ဖတ်ရသော စာ (အစပိုင်း): ' + esc(String(ec.ocrText).slice(0, 200)) + "</p>" : "");
+  }
+
+function wireEduCheck(a) {
+  const box = document.getElementById("apd-edu");
+  if (!box) return;
+  box.innerHTML = eduBlockHtml(a);
+  const btn = document.getElementById("apd-edu-btn");
+  if (!btn) return;
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    showMsg("apd-edu-msg", "⏳ လက်မှတ် ဖတ်နေသည်… (ပထမ အကြိမ်တွင် OCR library download လုပ်ရသဖြင့် ခဏ ကြာနိုင်သည်)", "");
+    try {
+      let imgData = null;
+      for (const key of ["doc_education", "doc_clearance"]) {
+        const fs = await getDoc(doc(db, "applications", a.appNo, "files", key));
+        if (fs.exists() && fs.data().data) { imgData = fs.data().data; break; }
+      }
+      if (!imgData) {
+        showMsg("apd-edu-msg", "လက်မှတ် မိတ္တူ မတင်ထားပါ — စစ်၍ မရပါ။", "err");
+        btn.disabled = false;
+        return;
+      }
+      const T = await loadTesseract();
+      const r = await T.recognize(imgData, "eng", {
+        workerPath: "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js",
+        corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@5/tesseract-core-simd-lstm.wasm.js"
+      });
+      const text = ((r && r.data && r.data.text) || "").trim();
+      const cmp = eduCompare(a.education, text);
+      const eduCheck = {
+        result: cmp.result,
+        ocrText: text.slice(0, 500),
+        tokensFound: cmp.tokensFound,
+        typedTokens: cmp.typedTokens,
+        at: serverTimestamp(),
+        by: (state.user && (state.user.email || state.user.uid)) || ""
+      };
+      await updateDoc(doc(db, "applications", a.appNo), { eduCheck: eduCheck });
+      a.eduCheck = { result: cmp.result, ocrText: eduCheck.ocrText,
+        tokensFound: cmp.tokensFound, typedTokens: cmp.typedTokens,
+        at: new Date(), by: eduCheck.by };
+      wireEduCheck(a);
+      showMsg("apd-edu-msg", "✔ စစ်ဆေးပြီးပါပြီ — " + eduResultLabel(cmp.result),
+        cmp.result === "match" ? "good" : "");
+    } catch (e) {
+      showMsg("apd-edu-msg", friendlyError(e), "err");
+      btn.disabled = false;
+    }
+  });
+}
+  return "<h3>ပညာအရည်အချင်း လက်မှတ် စစ်ဆေးရန်</h3>" + cur +
+    '<button class="toggle" id="apd-edu-btn">🔍 လက်မှတ် စစ်ရန်</button>' + msgHtml("apd-edu-msg") +
+    '<p class="note">စက်ဖြင့် ဖတ်၍ အကြံပြုခြင်းသာ ဖြစ်သည် — အလိုအလျောက် ပယ်ချခြင်း မရှိပါ။ နောက်ဆုံး ဆုံးဖြတ်ချက်ကို လူကိုယ်တိုင် စစ်ဆေးပြီးမှ ချပါ။</p>';
 }
 const APP_FILE_LABELS = [
   ["photo", "📷 ဓာတ်ပုံ"],
@@ -1602,7 +1731,7 @@ async function viewApplications(view) {
     const rows = sel.value ? list.filter(a => (a.status || "received") === sel.value) : list;
     el.innerHTML = rows.length ? rows.map(a =>
       '<div class="rowline"><div class="who"><b>' + esc(a.name || "—") +
-      ' <span class="chip">' + esc(appStatusLabel(a.status)) + "</span></b>" +
+      ' <span class="chip">' + esc(appStatusLabel(a.status)) + "</span>" + eduBadgeHtml(a) + "</b>" +
       '<span class="note">' + esc(a.appNo) + " · " + esc(a.phone || "") +
       (a.office ? " · " + esc(a.office) : "") +
       (a.batch ? " · အမှတ်စဉ် " + esc(a.batch) : "") +
@@ -1699,8 +1828,11 @@ async function viewApplicationDetail(view, appNo) {
     '<h3>အဆင့် ပြောင်းရန်</h3>' +
     '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
     APP_STATUSES.map(s => '<button class="toggle" data-app-status="' + s[0] + '">' + s[1] + "</button>").join("") +
-    "</div>" + msgHtml("apd-msg") + "</div>" +
-    '<div class="card"><h2>🖼 ပူးတွဲ ဓာတ်ပုံများ</h2><div id="apd-files"><p class="note">⏳ ဖတ်နေသည်…</p></div></div>';
+    "</div>" + msgHtml("apd-msg") + '<div id="apd-edu" style="margin-top:14px"></div>' + "</div>" +
+    '<div class="card"><h2>🖼 ပူးတွဲ ဓာတ်ပုံများ</h2><div id="apd-files"><p class="note">⏳ ဖတ်နေသည်…</p></div></div>' +
+    '<div class="card"><h2>🗑 ပယ်ဖျက်</h2>' +
+    '<p class="note">ဤလျှောက်လွှာနှင့် ပူးတွဲ ဓာတ်ပုံများ အားလုံးကို အပြီးအပိုင် ဖျက်ပါမည်။ ဖျက်ပြီးလျှင် ပြန်ယူ၍ မရပါ။ (လျှောက်လွှာ နံပါတ်ကို ပြန်လည် အသုံးပြုမည် မဟုတ်ပါ။)</p>' +
+    '<button class="no" id="apd-del">🗑 ပယ်ဖျက်</button>' + msgHtml("apd-del-msg") + "</div>";
   view.querySelectorAll("[data-app-status]").forEach(b =>
     b.addEventListener("click", async () => {
       const st = b.getAttribute("data-app-status");
@@ -1716,6 +1848,35 @@ async function viewApplicationDetail(view, appNo) {
     }));
   const printBtn = document.getElementById("apd-print");
   if (printBtn) printBtn.addEventListener("click", () => printApplication(a, printBtn));
+  wireEduCheck(a);
+  // ပယ်ဖျက် (၂ ခါ နှိပ် အတည်ပြု — native confirm မသုံး)
+  const delBtn = document.getElementById("apd-del");
+  if (delBtn) delBtn.addEventListener("click", async () => {
+    if (delBtn.getAttribute("data-armed") !== "1") {
+      delBtn.setAttribute("data-armed", "1");
+      delBtn.textContent = "တကယ် ပယ်ဖျက်မှာ သေချာလား — ထပ်နှိပ်ပါ";
+      setTimeout(() => {
+        delBtn.removeAttribute("data-armed");
+        delBtn.textContent = "🗑 ပယ်ဖျက်";
+      }, 5000);
+      return;
+    }
+    delBtn.disabled = true;
+    try {
+      const fsnap = await getDocs(collection(db, "applications", appNo, "files"));
+      const jobs = [];
+      fsnap.forEach(d => jobs.push(deleteDoc(d.ref)));
+      await Promise.all(jobs);
+      try { await deleteDoc(doc(db, "app_status", appNo)); } catch (e) { /* mirror may not exist */ }
+      await deleteDoc(doc(db, "applications", appNo));
+      navTo("#/applications");
+    } catch (e) {
+      showMsg("apd-del-msg", friendlyError(e), "err");
+      delBtn.disabled = false;
+      delBtn.removeAttribute("data-armed");
+      delBtn.textContent = "🗑 ပယ်ဖျက်";
+    }
+  });
   const filesEl = document.getElementById("apd-files");
   const parts = [];
   for (const pair of APP_FILE_LABELS) {

@@ -34,6 +34,9 @@
   input[type=text], input[type=tel], input[type=email], select, textarea {
     width: 100%; padding: 10px; font-size: 15.5px; border: 1.5px solid #c3cad4; border-radius: 8px; font-family: inherit; background: #fff; }
   textarea { min-height: 62px; resize: vertical; }
+  .qchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+  .qchip { background: #eef1f6; border: 1.5px solid #c3cad4; color: #333; padding: 6px 12px; border-radius: 999px; font-size: 13.5px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .qchip:active { background: #7a1010; color: #fff; border-color: #7a1010; }
   input:focus, select:focus, textarea:focus { outline: none; border-color: #7a1010; }
   .dobrow { display: flex; gap: 6px; align-items: center; }
   .dobrow input { flex: 1 1 0; min-width: 0; width: auto; text-align: center; }
@@ -98,6 +101,15 @@
 
       <label class="flabel" for="f_education">၃။ ပညာ အရည်အချင်း</label>
       <textarea id="f_education" placeholder="ဘွဲ့/ဒီပလိုမာ/အောင်လက်မှတ် နှင့် လျှပ်စစ် သင်တန်း အတွေ့အကြုံ"></textarea>
+      <div class="qchips" id="edu-chips">
+        <button type="button" class="qchip" data-edu="တက္ကသိုလ်ဝင်တန်း">တက္ကသိုလ်ဝင်တန်း</button>
+        <button type="button" class="qchip" data-edu="ITC">ITC</button>
+        <button type="button" class="qchip" data-edu="AGTI (EP/EC)">AGTI (EP/EC)</button>
+        <button type="button" class="qchip" data-edu="B.Tech (EP/EC)">B.Tech (EP/EC)</button>
+        <button type="button" class="qchip" data-edu="BE (EP/EC)">BE (EP/EC)</button>
+        <button type="button" class="qchip" data-edu="ME (EP/EC)">ME (EP/EC)</button>
+        <button type="button" class="qchip" data-edu="PhD">PhD</button>
+      </div>
       <div class="err" id="e_education">ပညာ အရည်အချင်း ဖြည့်ပါ</div>
 
       <label class="flabel">၄။ မွေးသက္ကရာဇ် (ရက်/လ/နှစ်)</label>
@@ -243,7 +255,7 @@
     </div>
   </section>
 </main>
-<footer>သင်တန်း လျှောက်လွှာ v0.4 (Demo)<br>လျှပ်စစ်စစ်ဆေးရေးဌာန</footer>
+<footer>သင်တန်း လျှောက်လွှာ v0.5 (Demo)<br>လျှပ်စစ်စစ်ဆေးရေးဌာန</footer>
 
 <script type="module">
 import { initializeApp } from "firebase/app";
@@ -265,7 +277,7 @@ const STATUS_LABELS = {
   received:  "လက်ခံပြီး",
   reviewing: "စိစစ်ဆဲ",
   approved:  "ခွင့်ပြု (သင်တန်းစာရင်း ဝင်)",
-  rejected:  "မခွင့်ပြု"
+  rejected:  "ခွင့်မပြု"
 };
 const DEFAULT_COURSE = {
   courseName: "လျှပ်စစ် ကျွမ်းကျင်မှု အခြေခံ သင်တန်း",
@@ -395,6 +407,17 @@ function wireUpload(inputId, key, fnameId, previewId) {
 wireUpload("up_photo", "photo", "fn_photo", "pv_photo");
 wireUpload("up_clearance", "clearance", "fn_clearance", "pv_clearance");
 wireUpload("up_education", "education", "fn_education", "pv_education");
+
+/* Education quick-pick chips — tapping fills the free-text field
+   (အလွတ် typing stays available; the value remains editable). */
+document.querySelectorAll(".qchip").forEach(ch => {
+  ch.addEventListener("click", () => {
+    const f = $("f_education");
+    if (f) f.value = ch.getAttribute("data-edu") || "";
+    const e = $("e_education");
+    if (e) e.classList.remove("show");
+  });
+});
 wireUpload("up_nrc", "nrc", "fn_nrc", "pv_nrc");
 
 /* ---------- စစ်ဆေး (inline errors only) ---------- */
