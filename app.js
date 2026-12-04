@@ -1597,6 +1597,10 @@ function eduBlockHtml(a) {
       (ec.ocrText
         ? '<p class="note">OCR ဖတ်ရသော စာ (အစပိုင်း): ' + esc(String(ec.ocrText).slice(0, 200)) + "</p>" : "");
   }
+  return "<h3>ပညာအရည်အချင်း လက်မှတ် စစ်ဆေးရန်</h3>" + cur +
+    '<button class="toggle" id="apd-edu-btn">🔍 လက်မှတ် စစ်ရန်</button>' + msgHtml("apd-edu-msg") +
+    '<p class="note">စက်ဖြင့် ဖတ်၍ အကြံပြုခြင်းသာ ဖြစ်သည် — အလိုအလျောက် ပယ်ချခြင်း မရှိပါ။ နောက်ဆုံး ဆုံးဖြတ်ချက်ကို လူကိုယ်တိုင် စစ်ဆေးပြီးမှ ချပါ။</p>';
+}
 
 function wireEduCheck(a) {
   const box = document.getElementById("apd-edu");
@@ -1645,10 +1649,6 @@ function wireEduCheck(a) {
       btn.disabled = false;
     }
   });
-}
-  return "<h3>ပညာအရည်အချင်း လက်မှတ် စစ်ဆေးရန်</h3>" + cur +
-    '<button class="toggle" id="apd-edu-btn">🔍 လက်မှတ် စစ်ရန်</button>' + msgHtml("apd-edu-msg") +
-    '<p class="note">စက်ဖြင့် ဖတ်၍ အကြံပြုခြင်းသာ ဖြစ်သည် — အလိုအလျောက် ပယ်ချခြင်း မရှိပါ။ နောက်ဆုံး ဆုံးဖြတ်ချက်ကို လူကိုယ်တိုင် စစ်ဆေးပြီးမှ ချပါ။</p>';
 }
 const APP_FILE_LABELS = [
   ["photo", "📷 ဓာတ်ပုံ"],
