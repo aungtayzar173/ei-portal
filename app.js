@@ -342,26 +342,14 @@ function guardStaff(view) {
 
 /* ================= PUBLIC ZONE ================= */
 
-/* Software list — real download URLs from the ATZ download site
-   (https://aungtayzar173.github.io/, hrefs as published there) */
+/* Software list — download files are served from the download site
+   (https://aungtayzar173.github.io/, ATZ_BASE + file name).
+   Published from 2026-12-06 (owner instruction): EI-branded apps only,
+   added one by one as each app is rebranded. */
 const ATZ_BASE = "https://aungtayzar173.github.io/";
 const APPS = [
-  { icon: "🔌", name: "ATZ Transformer Test (≤315 kVA)", desc: "315 kVA နှင့် အောက်", version: "1.6",
-    apk: "ATZ-TransformerTest-315-v1.6.apk", pc: "ATZ-Transformer-315-PC.html", size: "242,644 B" },
-  { icon: "⚡", name: "ATZ Transformer Test (≥500 kVA)", desc: "500 kVA နှင့် အထက်", version: "2.10",
-    apk: "ATZ-TransformerTest-500-v2.10.apk", pc: "ATZ-Transformer-500-PC.html", size: "246,725 B" },
-  { icon: "🏠", name: "ATZ Internal Wiring Check", desc: "အတွင်းပိုင်း ဝါယာရိန်း စစ်ဆေးချက်", version: "2.5",
-    apk: "ATZ-InternalWiringCheck-v2.5.apk", pc: "ATZ-InternalWiring-PC.html", size: "373,779 B" },
-  { icon: "🏭", name: "ATZ စက်ရုံ/အလုပ်ရုံ စစ်ဆေးခြင်း", desc: "စက်ရုံ/အလုပ်ရုံ လျှပ်စစ် စစ်ဆေးချက်", version: "1.8",
-    apk: "ATZ-FactoryCheck-v1.8.apk", pc: "ATZ-Factory-PC.html", size: "172,997 B" },
-  { icon: "☀️", name: "ATZ Solar Test", desc: "Solar PV စစ်ဆေးခြင်း", version: "2.0",
-    apk: "ATZ-SolarTest-v2.0.apk", pc: "ATZ-SolarTest-PC.html", size: "369,611 B" },
-  { icon: "🧰", name: "ATZ Installer Toolkit", desc: "အိမ်သုံး + မီးဆရာ တွက်ချက်မှုများ", version: "1.7",
-    apk: "ATZ-InstallerToolkit-v1.7.apk", pc: "ATZ-InstallerToolkit-PC.html", size: "226,245 B" },
-  { icon: "🛗", name: "ATZ ဓါတ်လှေကား စစ်ဆေးခြင်း (အဟောင်း)", desc: "နှစ်စဉ် သက်တမ်းတိုး စစ်ဆေးချက်", version: "2.1",
-    apk: "ATZ-ElevatorCheck-Old-v2.1.apk", pc: "ATZ-Elevator-Old-PC.html", size: "291,790 B" },
-  { icon: "💰", name: "ATZ ဝင်ငွေ ထွက်ငွေ", desc: "နေ့စဉ် ပိုက်ဆံ မှတ်တမ်း", version: "1.4",
-    apk: "ATZ-MoneyLedger-v1.4.apk", pc: "ATZ-MoneyLedger-PC.html", size: "74,693 B" }
+  { icon: "☀️", name: "ဆိုလာ စစ်ဆေးခြင်း (Solar Test)", desc: "Solar PV Installation Inspection — IEC 62446-1", version: "2.1",
+    apk: "ATZ-SolarTest-v2.1.apk", pc: "ATZ-SolarTest-PC-v2.1.html", size: "590,795 B" }
 ];
 
 async function fetchAnnouncements(audience) {
@@ -437,13 +425,29 @@ async function viewHome(view) {
 }
 
 function viewSoftware(view) {
-  /* APK downloads are intentionally NOT published on the portal yet
-     (owner decision 2026-11-16). The APPS data + download logging stay
-     in the code, dormant — re-enable by restoring the list rendering. */
+  /* List rendering restored 2026-12-06 (owner instruction — supersedes
+     the 2026-11-16 hold). Downloads are served from the download site
+     (ATZ_BASE + file name) and logged best-effort via logDownload(). */
   view.innerHTML =
     '<p><a class="linkish" href="#/">← ပင်မ</a></p>' +
     '<div class="card"><h2>🧰 စစ်ဆေးရေးသုံး Software များ</h2>' +
-    '<p class="empty">Software များ မကြာမီ တင်ပေးပါမည်။</p></div>';
+    APPS.map((a, i) =>
+      '<div class="app"><div class="ic">' + a.icon + '</div>' +
+      '<div class="nm"><b>' + esc(a.name) + '</b>' +
+      '<span class="note">' + esc(a.desc) + '</span><br>' +
+      '<span class="chip">Version ' + esc(a.version) + '</span> ' +
+      '<span class="note">' + esc(a.size) + '</span></div>' +
+      '<div class="ops">' +
+      '<a class="btn btn-navy btn-sm" href="' + ATZ_BASE + a.apk + '" download data-sw-dl="' + i + '">⬇ APK Download</a>' +
+      '<a class="pc-link" href="' + ATZ_BASE + a.pc + '" target="_blank" rel="noopener" data-sw-dl="' + i + '">PC / iPhone ဗားရှင်း</a>' +
+      '</div></div>'
+    ).join("") +
+    '<p class="note" style="margin-top:10px">APK ကို download ဆွဲပြီး ဖုန်းတွင် install လုပ်ပါ။ iPhone / PC တွင် သုံးလိုလျှင် PC / iPhone ဗားရှင်းကို ဖွင့်ပါ။</p></div>';
+  view.querySelectorAll("[data-sw-dl]").forEach(b =>
+    b.addEventListener("click", () => {
+      const a = APPS[Number(b.getAttribute("data-sw-dl"))];
+      if (a) logDownload({ kind: "apk", name: a.name, version: a.version });
+    }));
 }
 
 async function viewAnnouncements(view) {
