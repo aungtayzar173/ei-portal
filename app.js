@@ -424,10 +424,14 @@ async function viewHome(view) {
   }
 }
 
-function viewSoftware(view) {
-  /* List rendering restored 2026-12-06 (owner instruction — supersedes
-     the 2026-11-16 hold). Downloads are served from the download site
-     (ATZ_BASE + file name) and logged best-effort via logDownload(). */
+async function viewSoftware(view) {
+  /* Static entries (above): downloads served from the download site
+     (ATZ_BASE + file name), logged best-effort via logDownload().
+     Uploaded entries (below, from Firestore softwareApps): staff can
+     upload/delete right here (owner instruction 2026-12-06); approved
+     members download the files from Firestore chunk storage
+     (softwareFiles), same pattern as the library. */
+  const staff = isStaff();
   view.innerHTML =
     '<p><a class="linkish" href="#/">← ပင်မ</a></p>' +
     '<div class="card"><h2>🧰 စစ်ဆေးရေးသုံး Software များ</h2>' +
@@ -442,12 +446,172 @@ function viewSoftware(view) {
       '<a class="pc-link" href="' + ATZ_BASE + a.pc + '" target="_blank" rel="noopener" data-sw-dl="' + i + '">PC / iPhone ဗားရှင်း</a>' +
       '</div></div>'
     ).join("") +
-    '<p class="note" style="margin-top:10px">APK ကို download ဆွဲပြီး ဖုန်းတွင် install လုပ်ပါ။ iPhone / PC တွင် သုံးလိုလျှင် PC / iPhone ဗားရှင်းကို ဖွင့်ပါ။</p></div>';
+    '<div id="sw-list"><p class="note">⏳ ဖတ်နေသည်…</p></div>' +
+    '<p class="note" style="margin-top:10px">APK ကို download ဆွဲပြီး ဖုန်းတွင် install လုပ်ပါ။ iPhone / PC တွင် သုံးလိုလျှင် PC / iPhone ဗားရှင်းကို ဖွင့်ပါ။</p>' +
+    msgHtml("sw-msg") + '</div>' +
+    (staff ?
+      '<div class="card"><h2>📤 Software အသစ် တင်ရန်</h2>' +
+      '<div class="field"><label>အမည်</label><input id="sw-name" type="text"></div>' +
+      '<div class="field"><label>ရှင်းလင်းချက် (မထည့်လည်း ရ)</label><input id="sw-desc" type="text"></div>' +
+      '<div class="field"><label>Version</label><input id="sw-ver" type="text" placeholder="ဥပမာ 1.0"></div>' +
+      '<div class="field"><label>APK ဖိုင် (.apk — အများဆုံး 100 MB)</label><input id="sw-apk" type="file" accept=".apk,application/vnd.android.package-archive"></div>' +
+      '<div class="field"><label>PC / iPhone ဖိုင် (.html — မထည့်လည်း ရ)</label><input id="sw-pc" type="file" accept=".html,text/html"></div>' +
+      '<p class="note" id="sw-progress"></p>' +
+      '<button class="btn btn-navy" id="sw-upload">📤 တင်</button></div>'
+      : "");
   view.querySelectorAll("[data-sw-dl]").forEach(b =>
     b.addEventListener("click", () => {
       const a = APPS[Number(b.getAttribute("data-sw-dl"))];
       if (a) logDownload({ kind: "apk", name: a.name, version: a.version });
     }));
+  if (staff) wireSoftwareUpload();
+  drawSoftwareList();
+}
+
+/* ----- Uploaded software (Firestore: softwareApps + softwareFiles) ----- */
+let softwareCache = [];
+
+async function fetchSoftwareApps() {
+  const snap = await getDocs(collection(db, "softwareApps"));
+  const list = [];
+  snap.forEach(d => list.push(Object.assign({ id: d.id }, d.data())));
+  return sortByCreatedDesc(list);
+}
+
+function softwareRowHtml(a) {
+  const staff = isStaff();
+  return '<div class="app"><div class="ic">' + esc(a.icon || "📱") + '</div>' +
+    '<div class="nm"><b>' + esc(a.name) + '</b>' +
+    (a.desc ? '<span class="note">' + esc(a.desc) + '</span><br>' : "") +
+    '<span class="chip">Version ' + esc(a.version || "") + '</span> ' +
+    '<span class="note">' + fmtSize(a.apkSize) + '</span></div>' +
+    '<div class="ops">' +
+    '<button class="btn btn-navy btn-sm" data-swup-dl="apk" data-swup-id="' + a.id + '">⬇ APK Download</button>' +
+    (a.pcFile ? '<button class="btn btn-line btn-sm" data-swup-dl="pc" data-swup-id="' + a.id + '">PC / iPhone ဗားရှင်း</button>' : "") +
+    (staff ? '<button class="no" data-swup-del="' + a.id + '">🗑 ပယ်ဖျက်</button>' : "") +
+    '</div></div>';
+}
+
+async function drawSoftwareList() {
+  const el = document.getElementById("sw-list");
+  if (!el) return;
+  if (!isApprovedMember()) {
+    el.innerHTML = '<p class="note">အဖွဲ့ဝင်များ တင်ထားသော Software များကို ကြည့်ရန် / Download ဆွဲရန် <a href="#/login">Login</a> ဝင်ပါ။</p>';
+    return;
+  }
+  try {
+    softwareCache = await fetchSoftwareApps();
+  } catch (e) {
+    el.innerHTML = '<p class="empty">Software စာရင်း ဖတ်၍ မရပါ — နောက်မှ ထပ်ကြိုးစားပါ။</p>';
+    return;
+  }
+  el.innerHTML = softwareCache.length ? softwareCache.map(softwareRowHtml).join("") : "";
+  el.querySelectorAll("[data-swup-dl]").forEach(b =>
+    b.addEventListener("click", () => downloadSoftwareFile(b.getAttribute("data-swup-id"), b.getAttribute("data-swup-dl"), b)));
+  el.querySelectorAll("[data-swup-del]").forEach(b =>
+    b.addEventListener("click", () => deleteSoftwareApp(b)));
+}
+
+async function downloadSoftwareFile(id, kind, btn) {
+  const a = softwareCache.find(x => x.id === id);
+  if (!a) return;
+  const ref = kind === "pc" ? a.pcFile : a.apkFile;
+  if (!ref) return;
+  logDownload({ kind: kind, name: a.name, version: a.version || "" });
+  if (btn) btn.disabled = true;
+  try {
+    const f = await fetchStoredFileBlobFrom("softwareFiles", String(ref).replace(/^store:/, ""));
+    const url = URL.createObjectURL(f.blob);
+    const aEl = document.createElement("a");
+    aEl.href = url;
+    aEl.download = (kind === "pc" ? a.pcName : a.apkName) || f.name;
+    document.body.appendChild(aEl); aEl.click(); aEl.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) {
+    showMsg("sw-msg", "Download မအောင်မြင်ပါ — " + friendlyError(e), "err");
+  }
+  if (btn) btn.disabled = false;
+}
+
+/* Delete an uploaded app (၂ ခါ နှိပ် အတည်ပြု — native confirm မသုံး) */
+async function deleteSoftwareApp(btn) {
+  if (btn.getAttribute("data-armed") !== "1") {
+    btn.setAttribute("data-armed", "1");
+    btn.textContent = "တကယ် ပယ်ဖျက်မှာ သေချာလား — ထပ်နှိပ်ပါ";
+    setTimeout(() => {
+      btn.removeAttribute("data-armed");
+      btn.textContent = "🗑 ပယ်ဖျက်";
+    }, 5000);
+    return;
+  }
+  const id = btn.getAttribute("data-swup-del");
+  const a = softwareCache.find(x => x.id === id);
+  btn.disabled = true;
+  try {
+    if (a) {
+      if (a.apkFile) await deleteStoredFileFrom("softwareFiles", String(a.apkFile).replace(/^store:/, ""));
+      if (a.pcFile) await deleteStoredFileFrom("softwareFiles", String(a.pcFile).replace(/^store:/, ""));
+    }
+    await deleteDoc(doc(db, "softwareApps", id));
+    drawSoftwareList();
+  } catch (e) {
+    showMsg("sw-msg", friendlyError(e), "err");
+    btn.disabled = false;
+    btn.removeAttribute("data-armed");
+    btn.textContent = "🗑 ပယ်ဖျက်";
+  }
+}
+
+function wireSoftwareUpload() {
+  const btn = document.getElementById("sw-upload");
+  if (!btn) return;
+  const $ = id => document.getElementById(id);
+  btn.addEventListener("click", async () => {
+    const name = $("sw-name").value.trim();
+    const desc = $("sw-desc").value.trim();
+    const version = $("sw-ver").value.trim();
+    const apkFile = $("sw-apk").files && $("sw-apk").files[0];
+    const pcFile = $("sw-pc").files && $("sw-pc").files[0];
+    if (!name) return showMsg("sw-msg", "အမည် ထည့်ပါ။", "err");
+    if (!version) return showMsg("sw-msg", "Version ထည့်ပါ။", "err");
+    if (!apkFile) return showMsg("sw-msg", "APK ဖိုင် ရွေးပါ။", "err");
+    if (apkFile.size > MAX_UPLOAD_BYTES || (pcFile && pcFile.size > MAX_UPLOAD_BYTES)) {
+      return showMsg("sw-msg", "ဖိုင် အရွယ် 100 MB ထက် ကြီးနေသည် — ပိုသေးသော ဖိုင် သုံးပါ။", "err");
+    }
+    btn.disabled = true;
+    const prog = $("sw-progress");
+    try {
+      const steps = pcFile ? 2 : 1;
+      prog.textContent = "⏳ APK တင်နေသည်… 0%";
+      const apkId = await uploadStoredFile(apkFile, "softwareFiles", frac => {
+        prog.textContent = "⏳ APK တင်နေသည်… " + Math.round(frac * 100 / steps) + "%";
+      }, "application/vnd.android.package-archive");
+      let pcId = "";
+      if (pcFile) {
+        prog.textContent = "⏳ PC ဖိုင် တင်နေသည်… 50%";
+        pcId = await uploadStoredFile(pcFile, "softwareFiles", frac => {
+          prog.textContent = "⏳ PC ဖိုင် တင်နေသည်… " + Math.round(50 + frac * 50) + "%";
+        }, "text/html");
+      }
+      await addDoc(collection(db, "softwareApps"), {
+        name: name, desc: desc, version: version,
+        apkFile: "store:" + apkId, apkName: apkFile.name, apkSize: apkFile.size,
+        pcFile: pcId ? "store:" + pcId : "", pcName: pcFile ? pcFile.name : "",
+        pcSize: pcFile ? pcFile.size : 0,
+        createdAt: serverTimestamp(),
+        byName: (state.profile && state.profile.name) || (state.user ? (state.user.email || "") : "")
+      });
+      prog.textContent = "";
+      $("sw-name").value = ""; $("sw-desc").value = ""; $("sw-ver").value = "";
+      $("sw-apk").value = ""; $("sw-pc").value = "";
+      showMsg("sw-msg", "✔ တင်ပြီးပါပြီ။", "good");
+      drawSoftwareList();
+    } catch (e) {
+      prog.textContent = "";
+      showMsg("sw-msg", friendlyError(e), "err");
+    }
+    btn.disabled = false;
+  });
 }
 
 async function viewAnnouncements(view) {
@@ -823,13 +987,16 @@ function b64ToBytes(b64) {
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
-async function uploadLibraryFile(file, onProgress) {
+/* Generic chunk-store upload: meta doc in {collName}/{fileId} + base64
+   chunks in its chunks subcollection. Used by the library (libraryFiles)
+   and by staff software uploads (softwareFiles) — same proven pattern. */
+async function uploadStoredFile(file, collName, onProgress, fallbackMime) {
   const buf = new Uint8Array(await file.arrayBuffer());
-  const fileId = doc(collection(db, "libraryFiles")).id;
+  const fileId = doc(collection(db, collName)).id;
   const nChunks = Math.max(1, Math.ceil(buf.length / CHUNK_RAW_BYTES));
-  await setDoc(doc(db, "libraryFiles", fileId), {
+  await setDoc(doc(db, collName, fileId), {
     name: file.name, size: buf.length,
-    mime: file.type || "application/pdf",
+    mime: file.type || fallbackMime || "application/pdf",
     chunks: nChunks, createdBy: state.user.uid, createdAt: serverTimestamp()
   });
   /* 8 chunks (~5.5 MB) per commit: larger batches exceed the Firestore
@@ -839,21 +1006,24 @@ async function uploadLibraryFile(file, onProgress) {
     const end = Math.min(nChunks, start + 8);
     for (let i = start; i < end; i++) {
       const slice = buf.subarray(i * CHUNK_RAW_BYTES, (i + 1) * CHUNK_RAW_BYTES);
-      batch.set(doc(db, "libraryFiles", fileId, "chunks", String(i)), { d: bytesToB64(slice) });
+      batch.set(doc(db, collName, fileId, "chunks", String(i)), { d: bytesToB64(slice) });
     }
     await batch.commit();
     if (onProgress) onProgress(end / nChunks);
   }
   return fileId;
 }
-async function fetchStoredFileBlob(fileId) {
-  const metaSnap = await getDoc(doc(db, "libraryFiles", fileId));
+async function uploadLibraryFile(file, onProgress) {
+  return uploadStoredFile(file, "libraryFiles", onProgress, "application/pdf");
+}
+async function fetchStoredFileBlobFrom(collName, fileId) {
+  const metaSnap = await getDoc(doc(db, collName, fileId));
   if (!metaSnap.exists()) throw new Error("ဖိုင် မတွေ့ပါ။");
   const meta = metaSnap.data();
   const parts = [];
   let total = 0;
   for (let i = 0; i < meta.chunks; i++) {
-    const cs = await getDoc(doc(db, "libraryFiles", fileId, "chunks", String(i)));
+    const cs = await getDoc(doc(db, collName, fileId, "chunks", String(i)));
     if (!cs.exists()) throw new Error("ဖိုင် အပိုင်း ပျောက်နေသည်။");
     const b = b64ToBytes(cs.data().d);
     parts.push(b); total += b.length;
@@ -863,9 +1033,12 @@ async function fetchStoredFileBlob(fileId) {
   for (const p of parts) { all.set(p, off); off += p.length; }
   return { blob: new Blob([all], { type: meta.mime || "application/pdf" }), name: meta.name || "file.pdf" };
 }
-async function deleteStoredFile(fileId) {
+async function fetchStoredFileBlob(fileId) {
+  return fetchStoredFileBlobFrom("libraryFiles", fileId);
+}
+async function deleteStoredFileFrom(collName, fileId) {
   try {
-    const snap = await getDocs(collection(db, "libraryFiles", fileId, "chunks"));
+    const snap = await getDocs(collection(db, collName, fileId, "chunks"));
     const docs = [];
     snap.forEach(d => docs.push(d.ref));
     for (let i = 0; i < docs.length; i += 400) {
@@ -873,8 +1046,11 @@ async function deleteStoredFile(fileId) {
       docs.slice(i, i + 400).forEach(r => batch.delete(r));
       await batch.commit();
     }
-    await deleteDoc(doc(db, "libraryFiles", fileId));
+    await deleteDoc(doc(db, collName, fileId));
   } catch (e) { /* best effort — catalogue entry is already gone */ }
+}
+async function deleteStoredFile(fileId) {
+  return deleteStoredFileFrom("libraryFiles", fileId);
 }
 
 async function downloadLibraryItem(id, btn) {
