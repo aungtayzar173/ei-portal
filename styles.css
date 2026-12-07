@@ -33,6 +33,9 @@ nav.mainnav a.on{background:#f5b301;color:#0d1b3e;border-color:#f5b301;font-weig
 .btn[disabled]{opacity:.55;cursor:wait}
 .ok{background:#1b7a31;color:#fff;border:none;border-radius:8px;padding:7px 11px;font-size:13px;font-weight:700;cursor:pointer}
 .no{background:#c62828;color:#fff;border:none;border-radius:8px;padding:7px 11px;font-size:13px;font-weight:700;cursor:pointer}
+.delbtn{background:#eef1f6;color:#9e4a4a;border:1.5px solid #cfd6e4;border-radius:8px;padding:7px 11px;font-size:13px;font-weight:700;cursor:pointer}
+.delbtn[data-armed="1"]{background:#c62828;color:#fff;border-color:#c62828}
+.delbtn[disabled]{opacity:.55;cursor:wait}
 .toggle{background:#eef1f6;color:#0d1b3e;border:1.5px solid #cfd6e4;border-radius:8px;padding:6px 11px;font-size:12.5px;font-weight:700;cursor:pointer}
 .dl{background:#0d1b3e;color:#fff;border:none;border-radius:9px;padding:8px 13px;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
 .dl.gold{background:#f5b301;color:#0d1b3e}

@@ -348,8 +348,8 @@ function guardStaff(view) {
    added one by one as each app is rebranded. */
 const ATZ_BASE = "https://aungtayzar173.github.io/";
 const APPS = [
-  { icon: "☀️", name: "ဆိုလာ စစ်ဆေးခြင်း (Solar Test)", desc: "Solar PV Installation Inspection — IEC 62446-1", version: "2.1",
-    apk: "ATZ-SolarTest-v2.1.apk", pc: "ATZ-SolarTest-PC-v2.1.html", size: "590,795 B" }
+  { icon: "☀️", name: "ဆိုလာ စစ်ဆေးခြင်း (Solar Test)", desc: "Solar PV Installation Inspection — IEC 62446-1", version: "2.2",
+    apk: "ATZ-SolarTest-v2.2.apk", pc: "ATZ-SolarTest-PC-v2.2.html", size: "685,076 B" }
 ];
 
 async function fetchAnnouncements(audience) {
@@ -488,7 +488,7 @@ function softwareRowHtml(a) {
     '<div class="ops">' +
     '<button class="btn btn-navy btn-sm" data-swup-dl="apk" data-swup-id="' + a.id + '">⬇ APK Download</button>' +
     (a.pcFile ? '<button class="btn btn-line btn-sm" data-swup-dl="pc" data-swup-id="' + a.id + '">PC / iPhone ဗားရှင်း</button>' : "") +
-    (staff ? '<button class="no" data-swup-del="' + a.id + '">🗑 ပယ်ဖျက်</button>' : "") +
+    (staff ? '<button class="delbtn" data-swup-del="' + a.id + '">🗑 ပယ်ဖျက်</button>' : "") +
     '</div></div>';
 }
 
@@ -1654,7 +1654,7 @@ async function adminRoles(body) {
       '<div class="acts"><select id="role-' + u.uid + '">' +
       roles.map(r => '<option value="' + r + '"' + (u.role === r ? " selected" : "") + ">" + r + "</option>").join("") +
       '</select><button class="ok" data-role-save="' + u.uid + '">သိမ်း</button>' +
-      (u.uid !== (state.user && state.user.uid) ? '<button class="no" data-role-del="' + u.uid + '">ဖျက်</button>' : '') +
+      (u.uid !== (state.user && state.user.uid) ? '<button class="delbtn" data-role-del="' + u.uid + '">ဖျက်</button>' : '') +
       '</div></div>').join("") +
     msgHtml("ro-msg") + "</div>";
   body.querySelectorAll("[data-role-save]").forEach(b =>
@@ -2012,7 +2012,7 @@ async function viewApplicationDetail(view, appNo) {
     '<div class="card"><h2>🖼 ပူးတွဲ ဓာတ်ပုံများ</h2><div id="apd-files"><p class="note">⏳ ဖတ်နေသည်…</p></div></div>' +
     '<div class="card"><h2>🗑 ပယ်ဖျက်</h2>' +
     '<p class="note">ဤလျှောက်လွှာနှင့် ပူးတွဲ ဓာတ်ပုံများ အားလုံးကို အပြီးအပိုင် ဖျက်ပါမည်။ ဖျက်ပြီးလျှင် ပြန်ယူ၍ မရပါ။ (လျှောက်လွှာ နံပါတ်ကို ပြန်လည် အသုံးပြုမည် မဟုတ်ပါ။)</p>' +
-    '<button class="no" id="apd-del">🗑 ပယ်ဖျက်</button>' + msgHtml("apd-del-msg") + "</div>";
+    '<button class="delbtn" id="apd-del">🗑 ပယ်ဖျက်</button>' + msgHtml("apd-del-msg") + "</div>";
   view.querySelectorAll("[data-app-status]").forEach(b =>
     b.addEventListener("click", async () => {
       const st = b.getAttribute("data-app-status");
