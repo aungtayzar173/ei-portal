@@ -348,8 +348,8 @@ function guardStaff(view) {
    added one by one as each app is rebranded. */
 const ATZ_BASE = "https://aungtayzar173.github.io/";
 const APPS = [
-  { icon: "☀️", name: "ဆိုလာ စစ်ဆေးခြင်း (Solar Test)", desc: "Solar PV Installation Inspection — IEC 62446-1", version: "2.4",
-    apk: "ATZ-SolarTest-v2.4.apk", pc: "ATZ-SolarTest-PC-v2.4.html", size: "685,076 B" }
+  { icon: "☀️", name: "ဆိုလာ စစ်ဆေးခြင်း (Solar Test)", desc: "Solar PV Installation Inspection — IEC 62446-1", version: "2.5",
+    apk: "ATZ-SolarTest-v2.5.apk", pc: "ATZ-SolarTest-PC-v2.5.html", size: "689,172 B" }
 ];
 
 async function fetchAnnouncements(audience) {
