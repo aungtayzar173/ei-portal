@@ -349,7 +349,9 @@ function guardStaff(view) {
 const ATZ_BASE = "https://aungtayzar173.github.io/";
 const APPS = [
   { icon: "☀️", name: "ဆိုလာ စစ်ဆေးခြင်း (Solar Test)", desc: "Solar PV Installation Inspection — IEC 62446-1", version: "2.10",
-    apk: "ATZ-SolarTest-v2.10.apk", pc: "ATZ-SolarTest-PC-v2.10.html", size: "754,782 B" }
+    apk: "ATZ-SolarTest-v2.10.apk", pc: "ATZ-SolarTest-PC-v2.10.html", size: "754,782 B" },
+  { icon: "📖", name: "လျှပ်စစ် ဥပဒေဆိုင်ရာ လုပ်ထုံးလုပ်နည်းများ", desc: "ပုဒ်မ ၂၇၀ ခု — အကြောင်းအရာ စကားလုံးဖြင့် ရှာနိုင်သည်၊ offline သုံးနိုင်သည်၊ မူရင်းစာမျက်နှာပုံများ ပါဝင်သည်", version: "1.4",
+    apk: "EI-Lokhtone-v1.4.apk", pc: "EI-Lokhtone-PC-v1.4.html", size: "24,839,020 B" }
 ];
 
 async function fetchAnnouncements(audience) {
